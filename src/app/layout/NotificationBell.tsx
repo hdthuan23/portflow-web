@@ -1,7 +1,6 @@
 import { Badge, Button, Empty, Popover } from "antd";
 import { BellOutlined } from "@ant-design/icons";
 
-/** Chỗ cho thông báo trong app (F09); hiện chưa có dữ liệu. */
 export function NotificationBell() {
   return (
     <Popover
@@ -10,7 +9,7 @@ export function NotificationBell() {
       title="Thông báo"
       content={
         <div style={{ width: 280 }}>
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có thông báo" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No notifications yet" />
         </div>
       }
     >

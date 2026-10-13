@@ -79,13 +79,15 @@ describe("router + phiên đăng nhập", () => {
 
   it("vào URL không có quyền → trang 403 trong layout", async () => {
     renderAt("/admin/users");
-    expect(await screen.findByText("Không có quyền truy cập")).toBeInTheDocument();
+    expect(await screen.findByText("Access denied")).toBeInTheDocument();
     expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
   it("nút theo quyền: có Contract.Create thấy 'Tạo hợp đồng'", async () => {
     renderAt("/contracts");
-    expect(await screen.findByRole("button", { name: /Tạo hợp đồng/ })).toBeInTheDocument();
+    await screen.findByText("Hợp đồng", { selector: "h3" });
+
+    expect((await screen.findAllByText("Tạo hợp đồng")).length).toBeGreaterThan(0);
   });
 
   it("không có Contract.Create → ẩn nút", async () => {

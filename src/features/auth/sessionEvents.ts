@@ -1,4 +1,3 @@
-/** Sự kiện phiên phát từ ngoài React (interceptor HTTP, UserManager) tới UI. */
 type Listener = () => void;
 
 const expiredListeners = new Set<Listener>();

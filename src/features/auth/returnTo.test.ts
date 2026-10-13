@@ -20,7 +20,7 @@ describe("loginPath", () => {
     expect(loginPath("/")).toBe("/login");
   });
 
-  it("mã hóa returnTo và reason", () => {
+  it("encodes returnTo and reason", () => {
     expect(loginPath("/contracts?x=1", "session-expired")).toBe(
       "/login?returnTo=%2Fcontracts%3Fx%3D1&reason=session-expired",
     );

@@ -8,7 +8,6 @@ interface Props {
   retrying?: boolean;
 }
 
-/** Đăng nhập Keycloak được nhưng PortFlow từ chối (F01 §5.2): vô hiệu hóa / chưa gán phòng ban. */
 export function AccountBlockedPage({ errorCode, onRetry, retrying }: Props) {
   const logoutButton = (
     <Button key="logout" onClick={() => void logout()}>

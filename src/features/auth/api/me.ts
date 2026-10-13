@@ -8,7 +8,6 @@ export interface DepartmentRef {
   name: string;
 }
 
-/** Người đang được ủy quyền thay. `documentTypes` rỗng = mọi loại hồ sơ. */
 export interface ActingFor {
   userId: string;
   fullName: string | null;
@@ -16,7 +15,6 @@ export interface ActingFor {
   validTo: string;
 }
 
-/** `GET /api/v1/me` (F01 §10.1). */
 export interface Me {
   id: string;
   username: string;

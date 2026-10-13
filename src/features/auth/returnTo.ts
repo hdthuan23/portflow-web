@@ -1,4 +1,3 @@
-/** Chỉ chấp nhận đường dẫn nội bộ (chống open redirect): bắt đầu bằng `/`, không phải `//` hay `/\`. */
 export function safeReturnTo(value: string | null | undefined): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
     return "/";

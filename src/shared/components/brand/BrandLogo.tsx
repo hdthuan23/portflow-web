@@ -1,11 +1,9 @@
 interface Props {
-  /** Ẩn chữ "PortFlow" (sider thu gọn). */
   compact?: boolean;
   size?: number;
   inverted?: boolean;
 }
 
-/** Logo tạm: mỏ neo trong ô vuông bo góc + chữ PortFlow. */
 export function BrandLogo({ compact = false, size = 32, inverted = false }: Props) {
   const tile = inverted ? "#ffffff" : "var(--pf-brand)";
   const stroke = inverted ? "var(--pf-brand)" : "#ffffff";

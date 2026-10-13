@@ -2,7 +2,6 @@ import { Collapse, List, Tag, Typography } from "antd";
 
 import { roleLabel } from "../labels";
 
-/** Khớp `portflow/infra/keycloak/portflow-realm.json` (chỉ môi trường dev). */
 const DEMO_ACCOUNTS = [
   { username: "sales01", fullName: "Nguyễn Văn An", roles: ["SALES"], department: "KD" },
   { username: "salesmgr", fullName: "Trần Thị Bình", roles: ["SALES_MANAGER"], department: "KD" },
@@ -27,7 +26,6 @@ const DEMO_ACCOUNTS = [
 
 export const DEMO_PASSWORD = "Portflow@123";
 
-/** Chọn một tài khoản → sang Keycloak với username điền sẵn (`login_hint`); vẫn phải tự gõ mật khẩu. */
 export function DemoAccounts({
   onPick,
   disabled,

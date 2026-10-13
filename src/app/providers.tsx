@@ -15,7 +15,6 @@ setupAuth();
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
-    // Callback do AuthCallbackPage tự xử lý (cần router để điều hướng về returnTo).
     <AuthProvider userManager={userManager} skipSigninCallback>
       <ConfigProvider locale={viVN} theme={theme}>
         <AntApp>

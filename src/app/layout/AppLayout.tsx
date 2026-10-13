@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Alert, Breadcrumb, Button, Drawer, Grid, Layout, Menu, type MenuProps } from "antd";
+import { Alert, Badge, Breadcrumb, Button, Drawer, Grid, Layout, Menu, type MenuProps } from "antd";
 import { MenuFoldOutlined, MenuUnfoldOutlined, SwapOutlined } from "@ant-design/icons";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
 import { UserMenu, useSession } from "@/features/auth";
+import { useInboxCounters } from "@/features/workflow";
 import { BrandLogo } from "@/shared/components/brand/BrandLogo";
 import { BackendStatus } from "@/shared/components/layout/BackendStatus";
 
@@ -15,13 +16,6 @@ const { Sider, Header, Content } = Layout;
 const SIDER_WIDTH = 232;
 const SIDER_COLLAPSED_WIDTH = 72;
 
-/**
- * Khung app sau đăng nhập:
- * ┌ Sider (logo + menu theo quyền) ┬ Header (thu gọn · breadcrumb ········· trạng thái · chuông · user) ┐
- * │                                ├ [Banner "đang thay mặt" nếu có ủy quyền]                            │
- * │                                └ Content (PageHeader + nội dung trang)                               ┘
- * Màn hình < 992px: menu chuyển vào Drawer.
- */
 export function AppLayout() {
   const { me, hasPermission } = useSession();
   const { pathname } = useLocation();
@@ -30,6 +24,7 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const counters = useInboxCounters();
   const groups = visibleNavigation(NAVIGATION, hasPermission);
   const active = activeNavItem(pathname);
   const menuItems: MenuProps["items"] = groups.map((group) => {
@@ -39,6 +34,15 @@ export function AppLayout() {
       label: (
         <Link to={item.path} onClick={() => setDrawerOpen(false)}>
           {item.label}
+          {item.badge === "inbox" && (counters.data?.total ?? 0) > 0 && (
+            <Badge
+              count={counters.data!.total}
+              size="small"
+              color={counters.data!.overdue > 0 ? "red" : "var(--pf-brand)"}
+              style={{ marginInlineStart: 8 }}
+              title={`${counters.data!.total} việc chờ duyệt${counters.data!.overdue ? `, ${counters.data!.overdue} quá hạn` : ""}`}
+            />
+          )}
         </Link>
       ),
     }));

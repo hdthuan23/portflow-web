@@ -26,14 +26,14 @@ const REASON_ALERTS: Record<
   Exclude<LoginReason, "idp-unavailable">,
   { type: "success" | "warning" | "error"; message: string }
 > = {
-  "logged-out": { type: "success", message: "Bạn đã đăng xuất." },
+  "logged-out": { type: "success", message: "You have been signed out." },
   "session-expired": {
     type: "warning",
-    message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    message: "Your session has expired. Please sign in again.",
   },
   "callback-error": {
     type: "error",
-    message: "Đăng nhập không thành công (liên kết đã hết hạn hoặc bị dùng lại). Vui lòng thử lại.",
+    message: "Sign-in failed (the link has expired or was already used). Please try again.",
   },
 };
 
@@ -43,7 +43,6 @@ const HIGHLIGHTS: { icon: ReactNode; text: string }[] = [
   { icon: <SafetyCertificateOutlined />, text: "Phân quyền theo vai trò, phòng ban và ủy quyền" },
 ];
 
-/** Trang chào: nút chuyển sang Keycloak + thông báo trạng thái (thiết kế 01 · §4A). */
 export function LoginPage() {
   const auth = useAuth();
   const restore = useRestoreStatus();
@@ -53,7 +52,6 @@ export function LoginPage() {
   const [redirecting, setRedirecting] = useState(false);
   const [idpError, setIdpError] = useState(false);
 
-  // Mở /login khi phiên SSO Keycloak còn → vào thẳng app. Bỏ qua ngay sau khi đăng xuất / hết phiên.
   useEffect(() => {
     if (!reason) void restoreSession();
   }, [reason]);
@@ -114,7 +112,7 @@ export function LoginPage() {
               <Alert
                 showIcon
                 type="error"
-                title="Không kết nối được máy chủ đăng nhập. Thử lại sau ít phút."
+                title="Could not reach the sign-in server. Please try again in a few minutes."
                 action={
                   <Button size="small" onClick={() => startLogin()}>
                     Thử lại

@@ -1,6 +1,5 @@
 import type { ThemeConfig } from "antd";
 
-/** Màu thương hiệu tạm (thiết kế 01 · Q6): xanh hải quân. Đồng bộ với biến CSS `--pf-*` trong global.css. */
 export const BRAND_COLOR = "#0B4F8A";
 
 export const theme: ThemeConfig = {

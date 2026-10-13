@@ -4,11 +4,10 @@ import { Flex, Typography } from "antd";
 interface Props {
   title: ReactNode;
   subtitle?: ReactNode;
-  /** Nút hành động chính của trang (góc phải). */
+
   extra?: ReactNode;
 }
 
-/** Tiêu đề trang thống nhất: tiêu đề + mô tả ngắn bên trái, hành động bên phải. */
 export function PageHeader({ title, subtitle, extra }: Props) {
   return (
     <Flex className="pf-page-header" justify="space-between" align="flex-start" gap={16} wrap>

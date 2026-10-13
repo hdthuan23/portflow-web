@@ -3,6 +3,7 @@ import {
   ApartmentOutlined,
   AuditOutlined,
   BarChartOutlined,
+  AppstoreOutlined,
   BranchesOutlined,
   DollarOutlined,
   FileTextOutlined,
@@ -19,23 +20,24 @@ export interface NavItem {
   path: string;
   label: string;
   icon: ReactNode;
-  /** Hiện khi có ít nhất một quyền; bỏ trống = mọi người dùng đã đăng nhập. */
+
   anyOf?: string[];
+
+  badge?: "inbox";
 }
 
 export interface NavGroup {
   key: string;
-  /** Không có tiêu đề = nhóm đầu (Inbox). */
+
   title?: string;
   items: NavItem[];
 }
 
-/** Menu trái (thiết kế 01 · §4F). Mục không có quyền bị ẩn hẳn, không chỉ disable. */
 export const NAVIGATION: NavGroup[] = [
   {
     key: "work",
     items: [
-      { path: "/", label: "Inbox", icon: <InboxOutlined /> },
+      { path: "/", label: "Inbox", icon: <InboxOutlined />, badge: "inbox" },
       {
         path: "/delegations",
         label: "Ủy quyền",
@@ -56,6 +58,12 @@ export const NAVIGATION: NavGroup[] = [
         anyOf: ["Contract.Read"],
       },
       { path: "/pricing", label: "Bảng giá", icon: <DollarOutlined />, anyOf: ["PriceList.Read"] },
+      {
+        path: "/catalog",
+        label: "Danh mục dịch vụ",
+        icon: <AppstoreOutlined />,
+        anyOf: ["PriceList.Read", "ServiceCatalog.Manage"],
+      },
       { path: "/volume", label: "Sản lượng", icon: <BarChartOutlined />, anyOf: ["Volume.Read"] },
       {
         path: "/billing",
@@ -98,9 +106,10 @@ export const NAVIGATION: NavGroup[] = [
   },
 ];
 
-/** Trang không nằm trên menu nhưng cần tiêu đề ở breadcrumb. */
 const EXTRA_TITLES: { path: string; label: string; icon: ReactNode }[] = [
   { path: "/account", label: "Thông tin tài khoản", icon: <ProfileOutlined /> },
+  { path: "/review", label: "Duyệt hồ sơ", icon: <InboxOutlined /> },
+  { path: "/addenda", label: "Phụ lục", icon: <FileTextOutlined /> },
 ];
 
 export function visibleNavigation(
@@ -115,7 +124,6 @@ export function visibleNavigation(
     .filter((group) => group.items.length > 0);
 }
 
-/** Mục menu ứng với URL hiện tại: khớp tiền tố dài nhất ("/contracts/123" → "/contracts"). */
 export function activeNavItem(pathname: string): { group?: NavGroup; item: NavItem } | undefined {
   let best: { group?: NavGroup; item: NavItem } | undefined;
   const candidates = [

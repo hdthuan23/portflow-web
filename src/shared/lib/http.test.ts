@@ -27,7 +27,7 @@ describe("http interceptor", () => {
       onAccountBlocked: vi.fn(),
     };
     installHttpAuth(auth);
-    // Backend giả: chỉ chấp nhận token "new".
+
     const adapter: AxiosAdapter = async (config) => {
       const header = config.headers.Authorization as string | undefined;
       seen.push(header);

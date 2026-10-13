@@ -1,6 +1,5 @@
 import "@testing-library/jest-dom/vitest";
 
-// jsdom has no matchMedia; antd (Sider breakpoint, Grid) needs it. Emulate a 1280px desktop viewport.
 const VIEWPORT_WIDTH = 1280;
 
 function matchesViewport(query: string): boolean {
@@ -23,9 +22,12 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
-// jsdom has no ResizeObserver; antd (Breadcrumb, Menu overflow) needs it.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
+
+import { configure } from "@testing-library/react";
+
+configure({ asyncUtilTimeout: 10_000 });

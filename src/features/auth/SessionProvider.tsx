@@ -9,12 +9,11 @@ import { AppSkeleton } from "./components/AppSkeleton";
 import { AccountBlockedPage } from "./pages/AccountBlockedPage";
 import { createSession, SessionContext } from "./session";
 
-/** Gọi `GET /api/v1/me` trước khi vào app; chặn tài khoản bị khóa / chưa gán phòng ban. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const query = useQuery({
     queryKey: meQueryKey,
     queryFn: fetchMe,
-    // 401/403 không thử lại: interceptor đã xử lý (renew token / modal hết phiên).
+
     retry: (failureCount, error) => {
       const status = statusOf(error);
       return status !== 401 && status !== 403 && failureCount < 1;
@@ -33,7 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         />
       );
     }
-    if (statusOf(query.error) === 401) return <AppSkeleton />; // chờ modal "hết phiên"
+    if (statusOf(query.error) === 401) return <AppSkeleton />;
     if (!session) {
       return (
         <Flex align="center" justify="center" style={{ minHeight: "100vh", padding: 16 }}>

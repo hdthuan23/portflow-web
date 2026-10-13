@@ -7,7 +7,6 @@ import { loginPath } from "../returnTo";
 import { SessionProvider } from "../SessionProvider";
 import { useAuthStatus } from "../useAuthStatus";
 
-/** Route cần đăng nhập: chưa có token → thử khôi phục phiên SSO → không được thì về /login. */
 export function RequireAuth() {
   const status = useAuthStatus();
   const location = useLocation();

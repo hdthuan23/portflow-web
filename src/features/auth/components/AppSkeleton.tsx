@@ -1,9 +1,8 @@
 import { Flex, Layout, Skeleton } from "antd";
 
-/** Khung layout xám trong lúc tải /me, để màn hình không "nháy" khi vào app. */
 export function AppSkeleton() {
   return (
-    <Layout style={{ minHeight: "100vh" }} aria-busy="true" aria-label="Đang tải phiên làm việc">
+    <Layout style={{ minHeight: "100vh" }} aria-busy="true" aria-label="Loading session">
       <Layout.Sider width={232} theme="light" breakpoint="lg" collapsedWidth={0}>
         <div style={{ padding: 20 }}>
           <Skeleton active title={{ width: 120 }} paragraph={{ rows: 7, width: "100%" }} />

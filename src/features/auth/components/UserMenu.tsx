@@ -13,7 +13,6 @@ import { dataScopeLabel, initials, roleLabel } from "../labels";
 import { accountConsoleUrl, logout } from "../oidc";
 import { useSession } from "../session";
 
-/** Avatar + tên ở header; dropdown: hồ sơ, đang thay mặt ai, đổi mật khẩu, đăng xuất (thiết kế §4E). */
 export function UserMenu() {
   const { me } = useSession();
   const navigate = useNavigate();

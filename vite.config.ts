@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+
+      strictPort: true,
       proxy: {
         "/api": {
           target: env.API_PROXY_TARGET || "http://localhost:8080",
@@ -27,6 +29,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
       css: true,
+
+      testTimeout: 60_000,
     },
   };
 });

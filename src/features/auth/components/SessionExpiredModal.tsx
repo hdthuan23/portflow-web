@@ -6,10 +6,6 @@ import { useLocation } from "react-router-dom";
 import { login } from "../oidc";
 import { onSessionExpired } from "../sessionEvents";
 
-/**
- * Hết phiên (làm mới token thất bại): modal không đóng được thay vì tự đá ra /login,
- * để người dùng thấy chuyện gì xảy ra trước khi rời trang.
- */
 export function SessionExpiredModal() {
   const [open, setOpen] = useState(false);
   const [redirecting, setRedirecting] = useState(false);

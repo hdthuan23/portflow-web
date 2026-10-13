@@ -7,7 +7,6 @@ import { dataScopeLabel, documentTypeLabel, roleLabel } from "../labels";
 import { accountConsoleUrl } from "../oidc";
 import { useSession } from "../session";
 
-/** Nhóm theo phần trước dấu chấm: "Contract.Read" → "Contract". */
 function groupPermissions(permissions: string[]): [string, string[]][] {
   const groups = new Map<string, string[]>();
   for (const permission of [...permissions].sort()) {
@@ -17,7 +16,6 @@ function groupPermissions(permissions: string[]): [string, string[]][] {
   return [...groups.entries()];
 }
 
-/** Hồ sơ đọc từ `GET /api/v1/me`: vai trò, phạm vi dữ liệu, quyền, ủy quyền đang nhận. */
 export function AccountPage() {
   const { me } = useSession();
 

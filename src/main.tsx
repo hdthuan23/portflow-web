@@ -6,7 +6,6 @@ import { SILENT_CALLBACK_PATH, userManager } from "@/features/auth";
 import "@/shared/styles/global.css";
 
 if (window.location.pathname === SILENT_CALLBACK_PATH) {
-  // Trang trong iframe của silent sign-in: chỉ chuyển kết quả cho cửa sổ cha, không render app.
   void userManager.signinCallback().catch(() => undefined);
 } else {
   createRoot(document.getElementById("root")!).render(

@@ -14,6 +14,8 @@ const ROLE_LABELS: Record<string, string> = {
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   CONTRACT: "Hợp đồng",
+  ADDENDUM: "Phụ lục",
+  PRICE_LIST: "Bảng giá",
   PAYMENT_SHEET: "Bảng thanh toán",
 };
 
@@ -29,7 +31,6 @@ export function dataScopeLabel(scope: DataScope): string {
   return scope === "ALL" ? "Toàn công ty" : "Phòng ban";
 }
 
-/** Chữ cái đầu của họ và tên: "Trần Thị Bình" → "TB". */
 export function initials(fullName: string): string {
   const words = fullName.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
