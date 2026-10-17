@@ -188,6 +188,10 @@ export const routes: RouteObject[] = [
                     path: "workflows/:id",
                     element: guarded(["Workflow.Admin"], lazyPage(admin, "WorkflowDefinitionPage")),
                   },
+                  {
+                    path: "outbox",
+                    element: guarded(["System.Admin"], lazyPage(admin, "OutboxPage")),
+                  },
                 ],
               },
               { path: "404", element: <NotFoundPage /> },

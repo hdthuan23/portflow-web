@@ -16,6 +16,10 @@ vi.mock("@/features/workflow/api/workflow", async (importOriginal) => ({
   fetchInbox: api.fetchInbox,
   fetchInboxCounters: api.fetchInboxCounters,
 }));
+vi.mock("@/features/workflow/api/demo", () => ({
+  fetchDemoStatus: vi.fn().mockResolvedValue(null),
+  submitDemo: vi.fn(),
+}));
 
 const item: InboxItem = {
   instanceId: "i-1",

@@ -99,6 +99,7 @@ export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   ADDENDUM: "Phụ lục",
   PRICE_LIST: "Bảng giá",
   PAYMENT_SHEET: "Bảng thanh toán",
+  DEMO: "Hồ sơ demo",
 };
 
 export function documentTypeLabel(type: string | null | undefined): string {

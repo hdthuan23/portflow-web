@@ -19,27 +19,47 @@ export interface ProblemFieldError {
 }
 
 const MESSAGES: Record<string, string> = {
-  AUTH_UNAUTHENTICATED: "Your session has expired. Please sign in again.",
-  AUTH_TOKEN_EXPIRED: "Your session has expired. Please sign in again.",
-  AUTH_INVALID_TOKEN: "Your session is invalid. Please sign in again.",
-  AUTH_USER_INACTIVE: "This account has been disabled.",
-  AUTH_USER_NOT_PROVISIONED: "This account has not been assigned to a department.",
-  AUTH_FORBIDDEN: "You do not have permission to perform this action.",
-  AUTH_SOD_VIOLATION: "Admin accounts cannot take part in approvals (segregation of duties).",
-  AUTH_IDP_UNAVAILABLE: "The sign-in server is not responding.",
+  AUTH_UNAUTHENTICATED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+  AUTH_TOKEN_EXPIRED: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+  AUTH_INVALID_TOKEN: "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.",
+  AUTH_USER_INACTIVE: "Tài khoản đã bị vô hiệu hóa.",
+  AUTH_USER_NOT_PROVISIONED: "Tài khoản chưa được gán phòng ban.",
+  AUTH_FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
+  AUTH_SOD_VIOLATION: "Tài khoản quản trị không được tham gia duyệt (tách quyền).",
+  AUTH_IDP_UNAVAILABLE: "Máy chủ đăng nhập (Keycloak) không phản hồi.",
   AUTH_DELEGATION_OVERLAP:
-    "This period overlaps another active delegation. Revoke it or choose different dates.",
+    "Khoảng thời gian trùng với một ủy quyền đang hiệu lực. Thu hồi ủy quyền đó hoặc chọn ngày khác.",
+  AUTH_SYSTEM_ROLE_IMMUTABLE: "Vai trò hệ thống không sửa được.",
+  AUTH_DEPARTMENT_CODE_EXISTS: "Mã phòng ban đã tồn tại.",
 
-  WF_NOT_ASSIGNEE: "You are not the assignee of this step.",
-  WF_STEP_NOT_ACTIVE: "This step was just handled by someone else.",
-  WF_CONFLICT: "This step was just handled by someone else.",
-  WF_ALREADY_VOTED: "You have already submitted your decision for this step.",
-  WF_COMMENT_REQUIRED: "Please enter a comment when rejecting or requesting changes.",
-  WF_CONDITION_ERROR:
-    "The approval condition configuration is invalid. Please contact an administrator.",
-  WF_NO_ACTIVE_DEFINITION: "This document type does not have an approval workflow yet.",
-  WF_DEFINITION_INVALID: "The workflow definition is not valid.",
-  WF_DEFINITION_NOT_EDITABLE: "Only definitions in draft status can be edited.",
+  SYS_BAD_REQUEST: "Yêu cầu không hợp lệ.",
+  SYS_NOT_FOUND: "Không tìm thấy dữ liệu.",
+  SYS_IDEMPOTENCY_KEY_REQUIRED: "Thiếu khóa chống gửi trùng (Idempotency-Key).",
+  SYS_IDEMPOTENCY_KEY_REUSED: "Yêu cầu này đã được gửi với nội dung khác. Hãy thao tác lại.",
+  SYS_IDEMPOTENCY_IN_PROGRESS: "Yêu cầu trước vẫn đang được xử lý, vui lòng đợi.",
+  SYS_FILE_TOO_LARGE: "Tệp vượt quá 25 MB.",
+  SYS_FILE_TYPE_NOT_ALLOWED: "Chỉ nhận tệp PDF, DOCX, XLSX, PNG, JPG.",
+  SYS_ATTACHMENT_ENTITY_UNSUPPORTED: "Loại hồ sơ này không hỗ trợ tệp đính kèm.",
+  SYS_DATA_INTEGRITY: "Dữ liệu vi phạm ràng buộc, vui lòng kiểm tra lại.",
+  SYS_INTERNAL: "Lỗi hệ thống. Vui lòng thử lại hoặc gửi mã tra cứu cho IT.",
+
+  WF_NOT_ASSIGNEE: "Bạn không phải người duyệt của bước này.",
+  WF_STEP_NOT_ACTIVE: "Bước này vừa được người khác xử lý.",
+  WF_CONFLICT: "Bước này vừa được người khác xử lý.",
+  WF_ALREADY_VOTED: "Bạn đã gửi ý kiến cho bước này rồi.",
+  WF_COMMENT_REQUIRED: "Vui lòng nhập ý kiến khi từ chối hoặc yêu cầu sửa.",
+  WF_CONDITION_ERROR: "Điều kiện duyệt được cấu hình sai. Vui lòng liên hệ quản trị viên.",
+  WF_NO_ACTIVE_DEFINITION: "Loại hồ sơ này chưa có quy trình duyệt đang áp dụng.",
+  WF_DEFINITION_INVALID: "Định nghĩa quy trình chưa hợp lệ.",
+  WF_DEFINITION_NOT_EDITABLE: "Chỉ sửa được định nghĩa ở trạng thái nháp.",
+  WF_DEFINITION_NOT_FOUND: "Không tìm thấy định nghĩa quy trình.",
+  WF_UNKNOWN_DOCUMENT_TYPE: "Loại hồ sơ này chưa được module nào hỗ trợ duyệt.",
+  WF_ALREADY_RUNNING: "Hồ sơ đang trong một luồng duyệt khác.",
+  WF_NO_ASSIGNEE: "Không tìm được người duyệt cho một bước (người gửi không được tự duyệt).",
+  WF_NOT_SUBMITTER: "Chỉ người gửi hồ sơ mới thực hiện được thao tác này.",
+  WF_INVALID_STATE: "Luồng duyệt không còn ở trạng thái cho phép thao tác này.",
+  WF_INSTANCE_NOT_FOUND: "Không tìm thấy luồng duyệt.",
+  WF_STEP_NOT_FOUND: "Không tìm thấy bước duyệt.",
 
   CUS_TAX_CODE_DUPLICATE: "Tax code already exists.",
   CUS_TAX_CODE_INVALID: "Tax code must be 10 or 13 digits (0101234567-001).",
@@ -73,9 +93,9 @@ const MESSAGES: Record<string, string> = {
   PRC_VERSION_NOT_LATEST: "A new version can only be created from the latest approved version.",
   PRC_USED_IN_BILLING:
     "This price list has been used to issue a payment statement – it cannot be edited.",
-  SYS_CONCURRENT_MODIFICATION: "The data was just updated by someone else. Please reload.",
-  SYS_VALIDATION: "The data is not valid.",
-  SYS_FORBIDDEN: "You do not have permission to perform this action.",
+  SYS_CONCURRENT_MODIFICATION: "Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại.",
+  SYS_VALIDATION: "Dữ liệu chưa hợp lệ.",
+  SYS_FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
 };
 
 export const CONFLICT_CODES = new Set([
@@ -115,7 +135,7 @@ export function errorMessage(error: unknown): string {
     (problem?.errorCode && MESSAGES[problem.errorCode]) ||
     problem?.detail ||
     (axios.isAxiosError(error) && !error.response
-      ? "Could not connect to the PortFlow server."
-      : "An error occurred.");
-  return problem?.correlationId ? `${text} (Reference code: ${problem.correlationId})` : text;
+      ? "Không kết nối được máy chủ PortFlow."
+      : "Đã xảy ra lỗi.");
+  return problem?.correlationId ? `${text} (Mã tra cứu: ${problem.correlationId})` : text;
 }

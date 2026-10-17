@@ -164,3 +164,14 @@ export function actOnStep(input: ActOnStep, idempotencyKey: string): Promise<Act
     )
     .then((res) => res.data);
 }
+
+export interface WorkflowStartResult {
+  instanceId: string;
+  status: InstanceStatus;
+  round: number;
+  currentStepId: string | null;
+  currentStepOrder: number | null;
+  currentStepName: string | null;
+  assigneeIds: string[];
+  dueAt: string | null;
+}

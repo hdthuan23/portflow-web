@@ -55,6 +55,17 @@ Mở trình duyệt tại **http://localhost:5173**.
 
 Dev server (Vite) tự proxy mọi request `/api/*` sang `API_PROXY_TARGET` (mặc định `http://localhost:8080`), nên trình duyệt gọi cùng origin và không gặp lỗi CORS.
 
+### Thử luồng duyệt (F03) với backend .NET
+
+Backend `portflow-api` chạy bằng `docker compose` bật sẵn **chế độ demo workflow**: Inbox có nút **“Tạo hồ sơ demo”**
+để trình một hồ sơ loại `DEMO` vào quy trình duyệt (chưa có module hồ sơ thật nào được port). Thử nhanh:
+
+1. Đăng nhập `sales01` → **Tạo hồ sơ demo** (giá trị > 500 triệu để đi qua bước Pháp chế).
+2. Đăng nhập `salesmgr` → tab **Chờ tôi duyệt** → mở hồ sơ → Duyệt / Từ chối / Yêu cầu sửa.
+3. Tiếp tục với `legal01`, rồi `director` hoặc `director2` (mật khẩu seed: `Portflow@123`).
+
+Khi backend tắt demo (`/api/v1/dev/workflow-demo` trả 404) thì nút tự ẩn.
+
 ### Chạy bản production
 
 ```bash
@@ -177,7 +188,7 @@ portflow-web/
 | `audit`        | `/audit/:documentType/:documentId`      | Dòng thời gian audit của một hồ sơ.                                  |
 | `delegation`   | `/delegations`                          | Ủy quyền duyệt tạm thời.                                             |
 | `workflow`     | (component dùng chung)                  | Tiến độ workflow, timeline, modal thao tác duyệt, hook dùng lại.     |
-| `admin`        | `/admin/...`                            | Quản trị: người dùng, phòng ban, vai trò, loại hồ sơ, định nghĩa workflow. |
+| `admin`        | `/admin/...`                            | Quản trị: người dùng (bản sao Keycloak + đồng bộ), phòng ban, vai trò & quyền, loại hồ sơ, định nghĩa workflow, hàng đợi sự kiện (outbox, `System.Admin`). |
 | `esign`, `notifications` | —                                     | Module khung, chưa có nội dung (barrel `index.ts` còn rỗng).          |
 
 Sơ đồ route đầy đủ và quy ước màn hình nằm trong `docs/design/02-nen-tang-nghiep-vu.md`.

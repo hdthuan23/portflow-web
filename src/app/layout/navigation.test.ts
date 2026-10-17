@@ -22,6 +22,11 @@ describe("visibleNavigation", () => {
     );
     expect(visible.map((group) => group.key)).toEqual(["work", "admin"]);
   });
+
+  it("hàng đợi sự kiện (outbox) chỉ hiện với System.Admin", () => {
+    expect(paths(["User.Admin"])).not.toContain("/admin/outbox");
+    expect(paths(["System.Admin"])).toEqual(["/", "/admin/outbox"]);
+  });
 });
 
 describe("activeNavItem", () => {

@@ -10,6 +10,7 @@ import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { PageHeader } from "@/shared/components/page/PageHeader";
 import { useListQuery } from "@/shared/hooks/useListQuery";
 
+import { DemoSubmitButton } from "../components/DemoSubmitButton";
 import { DocumentTypeFilter } from "../components/DocumentTypeFilter";
 import { InboxCardList } from "../components/InboxCardList";
 import { InboxStats } from "../components/InboxStats";
@@ -88,7 +89,7 @@ export function InboxPage() {
     />
   ) : tab === "SUBMITTED" ? (
     <EmptyState
-      description="You haven't submitted any documents yet."
+      description="Bạn chưa gửi hồ sơ nào."
       action={
         hasPermission("Contract.Create") ? (
           <Link to="/contracts/new">
@@ -100,7 +101,7 @@ export function InboxPage() {
       }
     />
   ) : (
-    <EmptyState description="No documents you have processed yet." />
+    <EmptyState description="Bạn chưa xử lý hồ sơ nào." />
   );
 
   const tabLabel = (key: InboxTab, label: string) =>
@@ -173,6 +174,7 @@ export function InboxPage() {
       <PageHeader
         title={`${greeting(new Date().getHours())}, ${me.fullName}`}
         subtitle={me.department ? `${me.department.name} · Việc cần bạn xử lý hôm nay` : undefined}
+        extra={<DemoSubmitButton onSubmitted={() => setTab("SUBMITTED")} />}
       />
       {!isMobile && (
         <InboxStats
