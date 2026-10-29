@@ -183,9 +183,9 @@ portflow-web/
 | `contracts`    | `/contracts/...`, `/addenda/:id`        | Hợp đồng, phiên bản, điều khoản theo thời điểm, phụ lục.             |
 | `catalog`      | `/catalog`                              | Danh mục dịch vụ và nhóm dịch vụ.                                    |
 | `pricing`      | `/pricing/...`                          | Bảng giá, version, so sánh, xem trước đơn giá (resolve).             |
-| `volume`       | `/volume`                               | Kỳ sản lượng.                                                        |
+| `volume`       | `/volume`, `/volume/periods/:periodId`  | Tạo, nhập record, khóa/mở lại và xem audit kỳ sản lượng.              |
 | `billing`      | `/billing/...`                          | Bảng kê thanh toán (payment sheet).                                  |
-| `audit`        | `/audit/:documentType/:documentId`      | Dòng thời gian audit của một hồ sơ.                                  |
+| `audit`        | `/audit/:documentType/:documentId`      | Timeline, chi tiết entry và verify hash-chain của một hồ sơ.          |
 | `delegation`   | `/delegations`                          | Ủy quyền duyệt tạm thời.                                             |
 | `workflow`     | (component dùng chung)                  | Tiến độ workflow, timeline, modal thao tác duyệt, hook dùng lại.     |
 | `admin`        | `/admin/...`                            | Quản trị: người dùng (bản sao Keycloak + đồng bộ), phòng ban, vai trò & quyền, loại hồ sơ, định nghĩa workflow, hàng đợi sự kiện (outbox, `System.Admin`). |
