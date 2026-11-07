@@ -148,6 +148,13 @@ export const routes: RouteObject[] = [
                     ),
                   },
                   {
+                    path: "new",
+                    element: guarded(
+                      ["PaymentSheet.Create"],
+                      lazyPage(billing, "CreatePaymentSheetPage"),
+                    ),
+                  },
+                  {
                     path: ":id",
                     element: guarded(
                       ["PaymentSheet.Read"],
