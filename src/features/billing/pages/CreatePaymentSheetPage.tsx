@@ -29,7 +29,10 @@ export function CreatePaymentSheetPage() {
   const contract = options.data?.contracts.find((item) => item.id === contractId);
   const period = options.data?.periods.find((item) => item.id === periodId);
   const volumeRows = options.data?.volumes ?? [];
-  const serviceByCode = new Map((options.data?.services ?? []).map((item) => [item.code, item]));
+  const serviceByCode = new Map<string, NonNullable<typeof options.data>["services"][number]>();
+  for (const item of options.data?.services ?? []) {
+    if (!serviceByCode.has(item.code)) serviceByCode.set(item.code, item);
+  }
   const missingPrice = volumeRows.some((line) => !serviceByCode.has(line.serviceCode));
   const alreadyCreated = !!period && existing.data?.items.some(
     (sheet) => sheet.kind === "ORIGINAL" && sheet.contractId === contractId && sheet.periodId === period.id && sheet.status !== "REJECTED",
@@ -45,10 +48,14 @@ export function CreatePaymentSheetPage() {
       {options.isError && <ProblemAlert error={options.error} style={{ marginBottom: 16 }} />}
       {create.isError && <ProblemAlert error={create.error} style={{ marginBottom: 16 }} />}
       {created && <Card title={`Đã lập bảng ${created.sheet.number}`} style={{ marginBottom: 16 }}>
-        <Typography.Paragraph>Tổng tiền: {formatNumber(created.sheet.grandTotal)} đ</Typography.Paragraph>
+        <Typography.Paragraph>
+          Thành tiền: {formatNumber(created.sheet.subtotal)} đ · Thuế: {formatNumber(created.sheet.taxTotal)} đ ·
+          Tổng: {formatNumber(created.sheet.grandTotal)} đ
+        </Typography.Paragraph>
         <Table rowKey="id" pagination={false} dataSource={created.lines} columns={[
           { title: "Dịch vụ", dataIndex: "serviceNameSnapshot" },
           { title: "Sản lượng", render: (_, row) => `${formatNumber(row.billedQuantity)} ${row.uomSnapshot}` },
+          { title: "Đơn giá", render: (_, row) => `${formatNumber(row.unitPriceSnapshot)} đ` },
           { title: "Thành tiền", render: (_, row) => `${formatNumber(row.amount)} đ` },
           { title: "Thuế", render: (_, row) => `${formatNumber(row.taxAmount)} đ` },
         ]} />
