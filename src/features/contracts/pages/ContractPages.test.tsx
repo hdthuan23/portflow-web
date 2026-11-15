@@ -11,6 +11,8 @@ import { EditContractPage } from "./EditContractPage";
 
 const api = vi.hoisted(() => ({
   fetchContract: vi.fn(),
+  cancelContract: vi.fn(),
+  uploadAttachment: vi.fn(),
   updateContract: vi.fn(),
   submitContract: vi.fn(),
   fetchContractHistory: vi.fn(() => Promise.resolve([])),
@@ -26,6 +28,7 @@ vi.mock("../api/addenda", async (importOriginal) => ({
 }));
 vi.mock("../api/lookups", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  uploadAttachment: api.uploadAttachment,
   fetchServices: vi.fn(() =>
     Promise.resolve([
       {
@@ -187,7 +190,7 @@ describe("AddendumDrawer – cửa sổ gia hạn CTR-X1", () => {
     const card = await screen.findByRole("radio", { name: "Gia hạn" });
     expect(card).toHaveAttribute("aria-disabled", "true");
     expect(
-      within(card).getByText(/extension is only allowed when ≤ 90 days remain/),
+      within(card).getByText(/Extension is only allowed when ≤ 90 days remain/),
     ).toBeInTheDocument();
   });
 
@@ -206,4 +209,87 @@ describe("AddendumDrawer – cửa sổ gia hạn CTR-X1", () => {
       "true",
     );
   });
+});
+
+describe("F04 compatibility regressions", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("APPROVED cancellation requires at least 10 characters", async () => {
+    api.fetchContract.mockResolvedValue(
+      contractFixture({ status: "APPROVED", allowedActions: ["CANCEL"] }),
+    );
+    renderWithProviders(<ContractDetailPage />, {
+      me,
+      route: `/contracts/${CONTRACT_ID}`,
+      path: "/contracts/:id",
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Thêm thao tác/ }));
+    await userEvent.click(await screen.findByText("Hủy hợp đồng"));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "  short       ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hủy hợp đồng" }));
+    expect(await screen.findByText("At least 10 characters")).toBeInTheDocument();
+    expect(api.cancelContract).not.toHaveBeenCalled();
+  });
+
+  it("does not apply the old attachment OR serviceTerms rule as a client submit gate", async () => {
+    api.fetchContract.mockResolvedValue(contractFixture({ serviceTerms: null, attachments: [] }));
+    renderWithProviders(<EditContractPage />, {
+      me,
+      route: `/contracts/${CONTRACT_ID}/edit`,
+      path: "/contracts/:id/edit",
+    });
+    const button = await screen.findByRole("button", { name: "Lưu & gửi duyệt" });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.getByTestId("ready-content")).toHaveAttribute("data-ok", "undefined");
+  });
+
+  it("does not offer submit on edit when Contract.Submit permission is absent", async () => {
+    api.fetchContract.mockResolvedValue(contractFixture());
+    renderWithProviders(<EditContractPage />, {
+      me: meFixture({ permissions: ["Contract.Read", "Contract.Update"] }),
+      route: `/contracts/${CONTRACT_ID}/edit`,
+      path: "/contracts/:id/edit",
+    });
+    expect(await screen.findByRole("button", { name: "Lưu & gửi duyệt" })).toBeDisabled();
+  });
+
+  it("APPROVED past its end shows overdue rather than awaiting signature", async () => {
+    api.fetchContract.mockResolvedValue({
+      ...contractEndingIn(-1),
+      status: "APPROVED",
+      signingState: "PENDING",
+      allowedActions: [],
+    });
+    renderWithProviders(<ContractDetailPage />, {
+      me,
+      route: `/contracts/${CONTRACT_ID}`,
+      path: "/contracts/:id",
+    });
+    expect(await screen.findByTestId("banner-overdue")).toHaveTextContent("quá thời hạn");
+    expect(screen.queryByTestId("banner-sign")).not.toBeInTheDocument();
+  });
+});
+
+it("disables Contract submit while attachment upload is in flight", async () => {
+  let resolve!: (value: unknown) => void;
+  api.uploadAttachment.mockReturnValueOnce(
+    new Promise((r) => {
+      resolve = r;
+    }),
+  );
+  api.fetchContract.mockResolvedValue(contractFixture());
+  const { container } = renderWithProviders(<ContractDetailPage />, {
+    me,
+    route: `/contracts/${CONTRACT_ID}`,
+    path: "/contracts/:id",
+  });
+  await userEvent.click(await screen.findByRole("tab", { name: "Tệp (0)" }));
+  await userEvent.upload(
+    container.querySelector('input[type="file"]') as HTMLInputElement,
+    new File(["pdf"], "terms.pdf", { type: "application/pdf" }),
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeDisabled());
+  resolve({ fileName: "terms.pdf" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeEnabled());
 });

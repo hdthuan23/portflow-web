@@ -16,6 +16,7 @@ interface Props {
   currentPrices?: Record<string, { unitPrice: number; scope: string } | undefined>;
 
   applied?: boolean;
+  historical?: boolean;
 }
 
 interface Row {
@@ -31,6 +32,7 @@ export function AddendumChangesView({
   catalog = [],
   currentPrices = {},
   applied,
+  historical,
 }: Props) {
   const currency = contract.value.currency;
   const terms = contract.currentTerms;
@@ -44,14 +46,6 @@ export function AddendumChangesView({
       before: formatDate(contract.effectiveTo),
       after: <b>{formatDate(draft.newEffectiveTo)}</b>,
     });
-    if (contract.status === "EXPIRED") {
-      rows.push({
-        key: "status",
-        label: "Status",
-        before: "Hết hạn",
-        after: <Tag color="success">Đang hiệu lực</Tag>,
-      });
-    }
   } else if (type === "PAYMENT_TERMS") {
     rows.push(
       {
@@ -89,7 +83,7 @@ export function AddendumChangesView({
             </Typography.Text>
           </span>
         ) : (
-          "No price yet"
+          "Chưa có dữ liệu giá để so sánh"
         ),
         after: (
           <span>
@@ -132,7 +126,7 @@ export function AddendumChangesView({
         locale={{ emptyText: "No changes yet." }}
         columns={[
           { title: "Mục", dataIndex: "label" },
-          ...(applied ? [] : [{ title: "Hiện tại", dataIndex: "before" }]),
+          ...(applied || historical ? [] : [{ title: "Hiện tại", dataIndex: "before" }]),
           {
             title: applied
               ? `Từ ${formatDate(draft.effectiveFrom)}`
@@ -141,12 +135,18 @@ export function AddendumChangesView({
           },
         ]}
       />
-      {type === "PRICE_CHANGE" && !applied && (
+      {historical && (
+        <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
+          Bảng chỉ hiển thị nội dung thay đổi. Với phụ lục đã duyệt, xem PDF bản chính để đối chiếu
+          giá trị trước/sau tại thời điểm duyệt.
+        </Typography.Paragraph>
+      )}
+      {type === "PRICE_CHANGE" && (
         <Alert
           type="info"
           showIcon
           style={{ marginTop: 12 }}
-          title="Khi phụ lục được áp dụng, hệ thống tạo bảng giá hợp đồng version mới từ ngày hiệu lực (F05)."
+          title="Áp dụng phụ lục tại F04 chưa xác nhận bảng giá đã được F05 đồng bộ. Thanh toán cần chờ dữ liệu giá sẵn sàng."
         />
       )}
     </>

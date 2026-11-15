@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { workflowKeys } from "@/features/workflow";
-import { useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
+import { useDocumentMutation } from "./useDocumentMutation";
 
 import {
   cancelContract,
@@ -97,10 +97,11 @@ export function useServiceGroups() {
   });
 }
 
-export function useCustomerOptions(q: string, status?: "ACTIVE") {
+export function useCustomerOptions(q: string, status?: "ACTIVE", enabled = true) {
   return useQuery({
     queryKey: contractKeys.customerSearch(q, status),
     queryFn: () => searchCustomers(q, status),
+    enabled,
     placeholderData: keepPreviousData,
   });
 }
@@ -121,6 +122,9 @@ export function useInvalidateContract() {
     void queryClient.invalidateQueries({ queryKey: contractKeys.lists });
     void queryClient.invalidateQueries({ queryKey: contractKeys.history(id) });
     void queryClient.invalidateQueries({ queryKey: contractKeys.versions(id) });
+    void queryClient.invalidateQueries({ queryKey: contractKeys.termsOf(id) });
+    void queryClient.invalidateQueries({ queryKey: contractKeys.addenda(id) });
+    void queryClient.invalidateQueries({ queryKey: ["addendum"] });
     void queryClient.invalidateQueries({ queryKey: workflowKeys.ofDocument("CONTRACT", id) });
     void queryClient.invalidateQueries({ queryKey: workflowKeys.inbox });
     void queryClient.invalidateQueries({ queryKey: workflowKeys.counters });
@@ -128,26 +132,26 @@ export function useInvalidateContract() {
 }
 
 export function useCreateContract() {
-  return useIdempotentMutation((body: ContractRequest, key) => createContract(body, key));
+  return useDocumentMutation((body: ContractRequest, key) => createContract(body, key));
 }
 
 export function useUpdateContract() {
   return useMutation({
-    mutationFn: (input: { id: string; version: number; body: ContractRequest }) =>
+    mutationFn: (input: { id: string; version: number | null; body: ContractRequest }) =>
       updateContract(input.id, input.version, input.body),
   });
 }
 
 export function useSubmitContract() {
   const invalidate = useInvalidateContract();
-  return useIdempotentMutation((id: string, key) => submitContract(id, key), {
+  return useDocumentMutation((id: string, key) => submitContract(id, key), {
     onSettled: (_data, _error, id) => invalidate(id),
   });
 }
 
 export function useCancelContract() {
   const invalidate = useInvalidateContract();
-  return useIdempotentMutation(
+  return useDocumentMutation(
     (input: { id: string; reason: string }, key) => cancelContract(input.id, input.reason, key),
     { onSettled: (_data, _error, input) => invalidate(input.id) },
   );
@@ -155,7 +159,7 @@ export function useCancelContract() {
 
 export function useCloneContract() {
   const queryClient = useQueryClient();
-  return useIdempotentMutation((id: string, key) => cloneContract(id, key), {
+  return useDocumentMutation((id: string, key) => cloneContract(id, key), {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: contractKeys.lists }),
   });
 }

@@ -14,7 +14,10 @@ export const contractSchema = z
       .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, {
         message: "At most 2 decimal places",
       }),
-    currency: z.enum(["VND", "USD"]),
+    currency: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{3}$/, "Currency must contain 3 uppercase letters"),
     paymentDays: z
       .number({ error: "Enter the payment term in days" })
       .int("Số ngày là số nguyên")
@@ -65,7 +68,7 @@ export function toValues(
     effectiveFrom: contract.effectiveFrom,
     effectiveTo: contract.effectiveTo,
     amount: Number(contract.value.amount),
-    currency: contract.value.currency === "USD" ? "USD" : "VND",
+    currency: contract.value.currency,
     paymentDays: contract.paymentTerms.paymentDays,
     paymentMethod: contract.paymentTerms.method,
     paymentNote: contract.paymentTerms.note ?? "",

@@ -14,7 +14,6 @@ import {
 import { MoreOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
 
-import { usePermission } from "@/features/auth";
 import {
   fromInstanceHistory,
   HistoryTimeline,
@@ -29,8 +28,9 @@ import { daysFromToday, formatDate, formatDateTime } from "@/shared/lib/format";
 import { errorMessage } from "@/shared/lib/problem";
 
 import { fetchAddendumPdf, type AddendumResponse } from "../api/addenda";
-import type { ContractResponse } from "../api/contracts";
+import type { AttachmentRef, ContractResponse } from "../api/contracts";
 import { AddendumChangesView } from "../components/AddendumChangesView";
+import { AttachmentsPanel } from "../components/AttachmentsPanel";
 import { AddendumDrawer } from "../components/AddendumDrawer";
 import { PdfPreviewButton } from "../components/PdfPreviewButton";
 import { LoadErrorResult } from "../components/NotFoundResult";
@@ -70,7 +70,9 @@ export function AddendumDetailPage() {
       />
     );
   }
-  return <AddendumDetail addendum={addendum.data} contract={contract.data} />;
+  return (
+    <AddendumDetail key={addendum.data.id} addendum={addendum.data} contract={contract.data} />
+  );
 }
 
 function AddendumDetail({
@@ -81,16 +83,14 @@ function AddendumDetail({
   contract: ContractResponse;
 }) {
   const { message, modal } = App.useApp();
-  const permissions = {
-    create: usePermission("Addendum.Create"),
-    submit: usePermission("Addendum.Submit"),
-  };
-  const actions = addendumActions(addendum, permissions);
+  const actions = addendumActions(addendum);
   const services = useServices();
   const workflow = useWorkflowOfDocument("ADDENDUM", addendum.id);
   const submit = useSubmitAddendum();
   const cancel = useCancelAddendum();
   const invalidate = useInvalidateAddendum();
+  const [uploadedFiles, setUploadedFiles] = useState<AttachmentRef[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const meta = ADDENDUM_TYPES[addendum.type];
@@ -105,7 +105,7 @@ function AddendumDetail({
       okText: "Gửi duyệt",
       cancelText: "Đóng",
       onOk: async () => {
-        submit.resetKey();
+        submit.reset();
         try {
           const response = await submit.mutateAsync(addendum.id);
           const holder = response.workflow.currentStep?.assignees
@@ -130,7 +130,11 @@ function AddendumDetail({
           <Alert
             type="info"
             showIcon
-            title={`Approved – will be applied to the contract automatically on ${formatDate(addendum.effectiveFrom)}${days > 0 ? ` (${days} days left)` : ""}.`}
+            title={
+              days > 0
+                ? `Đã duyệt – dự kiến áp dụng từ ${formatDate(addendum.effectiveFrom)} (${days} ngày nữa).`
+                : `Đã đến ngày hiệu lực ${formatDate(addendum.effectiveFrom)}, đang chờ hệ thống áp dụng. Nếu kéo dài, cần kiểm tra xử lý đồng bộ.`
+            }
           />
         );
       }
@@ -208,15 +212,17 @@ function AddendumDetail({
         actions={
           <>
             {actions.includes("SUBMIT") && (
-              <Button type="primary" onClick={doSubmit} loading={submit.isPending}>
+              <Button
+                type="primary"
+                onClick={doSubmit}
+                loading={submit.isPending}
+                disabled={uploading}
+              >
                 {addendum.status === "REVISION_REQUESTED" ? "Gửi lại" : "Gửi duyệt"}
               </Button>
             )}
             {actions.includes("UPDATE") && <Button onClick={() => setEditOpen(true)}>Sửa</Button>}
-            <PdfPreviewButton
-              load={() => fetchAddendumPdf(addendum.id)}
-              draft={!["APPROVED", "APPLIED"].includes(addendum.status)}
-            />
+            <PdfPreviewButton load={() => fetchAddendumPdf(addendum.id)} />
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
                 <Button icon={<MoreOutlined />} aria-label="Thêm thao tác">
@@ -242,7 +248,33 @@ function AddendumDetail({
                       contract={contract}
                       catalog={services.data}
                       applied={addendum.status === "APPLIED"}
+                      historical
                     />
+                  ),
+                },
+                {
+                  key: "files",
+                  label: "Tệp đính kèm",
+                  children: (
+                    <>
+                      <Alert
+                        type="info"
+                        showIcon
+                        style={{ marginBottom: 12 }}
+                        title="Danh sách này chỉ hiển thị tệp vừa tải lên trong phiên làm việc. Tệp đã lưu trước đó vẫn được giữ; hiện chưa thể xem lại danh sách tại đây."
+                      />
+                      <AttachmentsPanel
+                        entityType="ADDENDUM"
+                        entityId={addendum.id}
+                        attachments={uploadedFiles}
+                        canUpload={actions.includes("UPLOAD_ATTACHMENT") && !submit.isPending}
+                        onBusyChange={setUploading}
+                        onUploaded={(file) => {
+                          setUploadedFiles((files) => [...files, file]);
+                          invalidate(addendum.id, contract.id);
+                        }}
+                      />
+                    </>
                   ),
                 },
                 {
@@ -280,14 +312,10 @@ function AddendumDetail({
         danger
         okText="Hủy phụ lục"
         loading={cancel.isPending}
-        description={
-          addendum.status === "APPROVED"
-            ? "Phụ lục đã duyệt nhưng chưa áp dụng – hủy thì sẽ không được áp dụng vào hợp đồng."
-            : "Nếu đang duyệt, quy trình duyệt sẽ dừng."
-        }
+        description="Nếu đang duyệt, quy trình duyệt sẽ dừng. Không thể hủy riêng phụ lục đã duyệt hoặc đã áp dụng."
         onCancel={() => setCancelOpen(false)}
         onSubmit={async (reason) => {
-          cancel.resetKey();
+          cancel.reset();
           try {
             await cancel.mutateAsync({ id: addendum.id, reason });
             message.success("Addendum cancelled");

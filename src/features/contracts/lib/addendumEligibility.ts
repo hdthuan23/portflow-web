@@ -15,25 +15,21 @@ export function addendumEligibility(
   daysToEnd: number,
 ): Eligibility {
   if (type === "EXTENSION") {
-    if (status === "ACTIVE") {
-      return daysToEnd <= EXTENSION_MAX_DAYS_BEFORE_EXPIRY
+    if (status !== "ACTIVE" && status !== "EXPIRED")
+      return { allowed: false, reason: "Only previously active contracts can be extended" };
+    // Use the business date, including when the lifecycle job has not updated status yet.
+    return daysToEnd >= 0
+      ? daysToEnd <= EXTENSION_MAX_DAYS_BEFORE_EXPIRY
+        ? { allowed: true }
+        : { allowed: false, reason: "Extension is only allowed when ≤ 90 days remain" }
+      : -daysToEnd <= EXTENSION_MAX_DAYS_AFTER_EXPIRY
         ? { allowed: true }
         : {
             allowed: false,
-            reason: `${daysToEnd} days left – extension is only allowed when ≤ ${EXTENSION_MAX_DAYS_BEFORE_EXPIRY} days remain`,
+            reason: "Expired more than 30 days ago – duplicate the contract instead",
           };
-    }
-    if (status === "EXPIRED") {
-      return -daysToEnd <= EXTENSION_MAX_DAYS_AFTER_EXPIRY
-        ? { allowed: true }
-        : {
-            allowed: false,
-            reason: `Expired more than ${EXTENSION_MAX_DAYS_AFTER_EXPIRY} days ago – duplicate the contract instead`,
-          };
-    }
-    return { allowed: false, reason: "Only active or recently expired contracts can be extended" };
   }
-  return status === "APPROVED" || status === "ACTIVE"
+  return (status === "APPROVED" || status === "ACTIVE") && daysToEnd >= 0
     ? { allowed: true }
     : { allowed: false, reason: "Only when the contract is approved or active" };
 }
