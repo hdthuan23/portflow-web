@@ -7,10 +7,12 @@ import { meFixture } from "@/test/fixtures";
 import { contractEndingIn, contractFixture, CONTRACT_ID } from "../test/fixtures";
 import { AddendumDrawer } from "../components/AddendumDrawer";
 import { ContractDetailPage } from "./ContractDetailPage";
+import { AddendumDetailPage } from "./AddendumDetailPage";
 import { EditContractPage } from "./EditContractPage";
 
 const api = vi.hoisted(() => ({
   fetchContract: vi.fn(),
+  fetchAddendum: vi.fn(),
   cancelContract: vi.fn(),
   uploadAttachment: vi.fn(),
   updateContract: vi.fn(),
@@ -25,6 +27,7 @@ vi.mock("../api/contracts", async (importOriginal) => ({
 vi.mock("../api/addenda", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAddenda: vi.fn(() => Promise.resolve([])),
+  fetchAddendum: api.fetchAddendum,
 }));
 vi.mock("../api/lookups", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -292,4 +295,35 @@ it("disables Contract submit while attachment upload is in flight", async () => 
   await waitFor(() => expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeDisabled());
   resolve({ fileName: "terms.pdf" });
   await waitFor(() => expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeEnabled());
+});
+
+it("shows persisted addendum attachments on a fresh page load", async () => {
+  api.fetchContract.mockResolvedValue(contractFixture());
+  api.fetchAddendum.mockResolvedValue({
+    id: "addendum-files",
+    contractId: CONTRACT_ID,
+    number: "PL-1",
+    type: "PAYMENT_TERMS",
+    effectiveFrom: "2026-11-16",
+    changes: { paymentDays: 45, method: "BANK_TRANSFER" },
+    status: "DRAFT",
+    revision: 0,
+    allowedActions: ["UPDATE", "UPLOAD_ATTACHMENT"],
+    attachments: [
+      {
+        id: "file-1",
+        fileName: "saved-agreement.pdf",
+        size: 128,
+        uploadedAt: "2026-11-15T00:00:00Z",
+        locked: false,
+      },
+    ],
+  });
+  renderWithProviders(<AddendumDetailPage />, {
+    me,
+    route: "/addenda/addendum-files",
+    path: "/addenda/:id",
+  });
+  await userEvent.click(await screen.findByRole("tab", { name: "Tệp đính kèm" }));
+  expect(await screen.findByText("saved-agreement.pdf")).toBeInTheDocument();
 });

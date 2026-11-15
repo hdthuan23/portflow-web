@@ -1,7 +1,7 @@
 import { addendumActions } from "./addendumActions";
 import { effectiveDateError, extensionEndError } from "./addendumDates";
 import { addendumEligibility } from "./addendumEligibility";
-import { toValues } from "./contractSchema";
+import { contractSchema, toValues } from "./contractSchema";
 import type { AddendumResponse } from "../api/addenda";
 import { contractFixture } from "../test/fixtures";
 
@@ -50,4 +50,10 @@ it("enforces continuous extension start, allows a genuine expired gap and valida
 });
 it("keeps the existing currency when editing instead of changing it to VND", () => {
   expect(toValues(contractFixture({ value: { amount: 1, currency: "EUR" } })).currency).toBe("EUR");
+});
+
+it("rejects unsupported contract currencies before sending to the VND/USD backend", () => {
+  const values = toValues(contractFixture());
+  expect(contractSchema.safeParse({ ...values, currency: "EUR" }).success).toBe(false);
+  expect(contractSchema.safeParse({ ...values, currency: "USD" }).success).toBe(true);
 });

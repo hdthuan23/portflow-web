@@ -257,16 +257,17 @@ function AddendumDetail({
                   label: "Tệp đính kèm",
                   children: (
                     <>
-                      <Alert
-                        type="info"
-                        showIcon
-                        style={{ marginBottom: 12 }}
-                        title="Danh sách này chỉ hiển thị tệp vừa tải lên trong phiên làm việc. Tệp đã lưu trước đó vẫn được giữ; hiện chưa thể xem lại danh sách tại đây."
-                      />
                       <AttachmentsPanel
                         entityType="ADDENDUM"
                         entityId={addendum.id}
-                        attachments={uploadedFiles}
+                        attachments={[
+                          ...new Map(
+                            [...uploadedFiles, ...(addendum.attachments ?? [])].map((file) => [
+                              file.id,
+                              file,
+                            ]),
+                          ).values(),
+                        ]}
                         canUpload={actions.includes("UPLOAD_ATTACHMENT") && !submit.isPending}
                         onBusyChange={setUploading}
                         onUploaded={(file) => {

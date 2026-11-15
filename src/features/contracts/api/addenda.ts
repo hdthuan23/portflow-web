@@ -2,7 +2,7 @@ import { fetchDocumentPdf, type ContractPdf } from "./pdf";
 import { idempotencyHeader, ifMatchHeader } from "@/shared/hooks/useIdempotentMutation";
 import { http } from "@/shared/lib/http";
 
-import type { SubmitResponse } from "./contracts";
+import type { AttachmentRef, SubmitResponse } from "./contracts";
 
 export type AddendumType = "PRICE_CHANGE" | "EXTENSION" | "PAYMENT_TERMS" | "SERVICE_ADDITION";
 
@@ -46,6 +46,7 @@ export interface AddendumResponse {
   createdAt: string;
   updatedAt: string;
 
+  attachments?: AttachmentRef[];
   allowedActions?: AddendumAction[];
 }
 

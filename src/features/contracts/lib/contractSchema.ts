@@ -16,8 +16,10 @@ export const contractSchema = z
       }),
     currency: z
       .string()
-      .trim()
-      .regex(/^[A-Z]{3}$/, "Currency must contain 3 uppercase letters"),
+      .refine(
+        (value): boolean => value === "VND" || value === "USD",
+        "Currency must be VND or USD",
+      ),
     paymentDays: z
       .number({ error: "Enter the payment term in days" })
       .int("Số ngày là số nguyên")
