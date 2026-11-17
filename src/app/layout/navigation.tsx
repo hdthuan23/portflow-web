@@ -66,6 +66,7 @@ export const NAVIGATION: NavGroup[] = [
         anyOf: ["PriceList.Read", "ServiceCatalog.Manage"],
       },
       { path: "/volume", label: "Sản lượng", icon: <BarChartOutlined />, anyOf: ["Volume.Read"] },
+      { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.ReadAll"] },
       {
         path: "/billing",
         label: "Thanh toán",

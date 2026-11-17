@@ -13,10 +13,10 @@ export const auditKeys = {
   entry: (id: number) => ["audit", "entry", id] as const,
 };
 
-export function useAuditTimeline(rootType: string | undefined, rootId: string | undefined) {
+export function useAuditTimeline(rootType: string | undefined, rootId: string | undefined, page = 1, size = 50) {
   return useQuery({
-    queryKey: auditKeys.timeline(rootType ?? "", rootId ?? ""),
-    queryFn: () => fetchTimeline(rootType!, rootId!),
+    queryKey: [...auditKeys.timeline(rootType ?? "", rootId ?? ""), page, size],
+    queryFn: () => fetchTimeline(rootType!, rootId!, page, size),
     enabled: !!rootType && !!rootId,
   });
 }

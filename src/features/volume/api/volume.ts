@@ -26,6 +26,42 @@ export interface RecordRequest {
 
 export interface VolumeRecord extends RecordRequest {
   id: string;
+  version?: number;
+}
+
+export interface RecordPage {
+  items: VolumeRecord[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface VolumeSummary {
+  periodId: string;
+  status: PeriodStatus;
+  lockSeq: number;
+  services: { serviceCode: string; uom: string; total: number; daily: { date: string; quantity: number }[] }[];
+}
+
+export interface VolumeImportError {
+  row: number;
+  field: string;
+  code: string;
+  message: string;
+  value?: string;
+}
+
+export interface VolumeImportBatch {
+  id: string;
+  periodId: string;
+  fileName: string;
+  sha256: string;
+  status: "VALIDATED" | "INVALID" | "COMMITTED" | "DISCARDED";
+  totalRows: number;
+  errorRows: number;
+  errors: VolumeImportError[];
+  createdAt: string;
+  committedAt?: string | null;
 }
 
 export interface BillingHold {
@@ -54,6 +90,11 @@ export interface PeriodResponse {
   holds?: BillingHold[];
 }
 
+export type PeriodListItem = Pick<
+  PeriodResponse,
+  "id" | "contractId" | "customerId" | "periodFrom" | "periodTo" | "status" | "lockSeq"
+>;
+
 export interface BatchResult {
   inserted: number;
   updated: number;
@@ -61,6 +102,13 @@ export interface BatchResult {
 
 export function fetchPeriod(id: string): Promise<PeriodResponse> {
   return http.get<PeriodResponse>(`/v1/volume-periods/${id}`).then((res) => res.data);
+}
+
+export function fetchPeriods(params?: {
+  contractId?: string;
+  status?: PeriodStatus;
+}): Promise<PeriodListItem[]> {
+  return http.get<PeriodListItem[]>("/v1/volume-periods", { params }).then((res) => res.data);
 }
 
 export function createPeriod(input: CreatePeriodRequest, key: string): Promise<PeriodResponse> {
@@ -79,6 +127,40 @@ export function batchRecords(
     .then((res) => res.data);
 }
 
+export function listRecords(id: string, params?: { serviceCode?: string; status?: VolumeRecordStatus; from?: string; to?: string; page?: number; size?: number }): Promise<RecordPage> {
+  return http.get<RecordPage>(`/v1/volume-periods/${id}/records`, { params }).then((res) => res.data);
+}
+
+export function confirmRecords(id: string, recordIds?: string[]): Promise<{ confirmed: number }> {
+  return http.post<{ confirmed: number }>(`/v1/volume-periods/${id}/records:confirm`, { recordIds, all: !recordIds?.length }).then((res) => res.data);
+}
+
+export function updateRecord(id: string, recordId: string, record: Omit<RecordRequest, "source" | "status">, version: number): Promise<VolumeRecord> {
+  return http.put<VolumeRecord>(`/v1/volume-periods/${id}/records/${recordId}`, record, { headers: { "If-Match": `"${version}"` } }).then((res) => res.data);
+}
+
+export function deleteRecord(id: string, recordId: string): Promise<void> {
+  return http.delete(`/v1/volume-periods/${id}/records/${recordId}`).then(() => undefined);
+}
+
+export function fetchVolumeSummary(id: string, granularity: "PERIOD" | "DAY" = "DAY"): Promise<VolumeSummary> {
+  return http.get<VolumeSummary>(`/v1/volume-periods/${id}/summary`, { params: { granularity } }).then((res) => res.data);
+}
+
+export function uploadVolumeImport(id: string, file: File): Promise<VolumeImportBatch> {
+  const form = new FormData();
+  form.append("file", file);
+  return http.post<VolumeImportBatch>(`/v1/volume-periods/${id}/imports`, form).then((res) => res.data);
+}
+
+export function commitVolumeImport(batchId: string): Promise<BatchResult> {
+  return http.post<BatchResult>(`/v1/volume-imports/${batchId}/commit`).then((res) => res.data);
+}
+
+export function discardVolumeImport(batchId: string): Promise<void> {
+  return http.post(`/v1/volume-imports/${batchId}/discard`).then(() => undefined);
+}
+
 export function lockPeriod(id: string, key: string): Promise<PeriodResponse> {
   return http
     .post<PeriodResponse>(`/v1/volume-periods/${id}/lock`, undefined, idempotencyHeader(key))
@@ -93,4 +175,21 @@ export function reopenPeriod(id: string, reason: string, key: string): Promise<P
       idempotencyHeader(key),
     )
     .then((res) => res.data);
+}
+
+export function acquireHold(
+  periodId: string,
+  sheetId: string,
+  expectedLockSeq: number,
+  key: string,
+): Promise<void> {
+  return http
+    .post(`/v1/volume-periods/${periodId}/holds`, { sheetId, expectedLockSeq }, idempotencyHeader(key))
+    .then(() => undefined);
+}
+
+export function releaseHold(periodId: string, sheetId: string, key: string): Promise<void> {
+  return http
+    .delete(`/v1/volume-periods/${periodId}/holds/${sheetId}`, idempotencyHeader(key))
+    .then(() => undefined);
 }

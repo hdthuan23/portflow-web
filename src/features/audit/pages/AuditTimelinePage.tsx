@@ -8,6 +8,7 @@ import {
   Drawer,
   Empty,
   Flex,
+  Pagination,
   Segmented,
   Space,
   Tag,
@@ -43,12 +44,13 @@ const kindColors: Record<AuditKind, string> = {
 
 export function AuditTimelinePage() {
   const { documentType, documentId } = useParams();
-  const timeline = useAuditTimeline(documentType, documentId);
+  const [page, setPage] = useState(1);
+  const timeline = useAuditTimeline(documentType, documentId, page, 50);
   const [filter, setFilter] = useState<AuditKind | "ALL">("ALL");
   const [selectedId, setSelectedId] = useState<number>();
   const [verifyOpen, setVerifyOpen] = useState(false);
   const entries = useMemo(
-    () => (timeline.data ?? []).filter((entry) => filter === "ALL" || entry.kind === filter),
+    () => (timeline.data?.items ?? []).filter((entry) => filter === "ALL" || entry.kind === filter),
     [filter, timeline.data],
   );
 
@@ -81,7 +83,7 @@ export function AuditTimelinePage() {
               { label: "Bảo mật", value: "SECURITY" },
             ]}
           />
-          <Typography.Text type="secondary">{entries.length} bản ghi</Typography.Text>
+          <Typography.Text type="secondary">{timeline.data?.total ?? entries.length} bản ghi</Typography.Text>
         </Flex>
         {entries.length === 0 ? (
           <Empty description="Chưa có audit entry" />
@@ -112,6 +114,7 @@ export function AuditTimelinePage() {
             }))}
           />
         )}
+        {(timeline.data?.total ?? 0) > 50 && <Pagination current={page} pageSize={50} total={timeline.data?.total} onChange={setPage} style={{ marginTop: 16, textAlign: "right" }} />}
       </Card>
       <AuditDetailDrawer id={selectedId} onClose={() => setSelectedId(undefined)} />
       <VerifyDrawer open={verifyOpen} onClose={() => setVerifyOpen(false)} />
