@@ -10,7 +10,7 @@ export interface Representative {
 }
 
 export interface Contact {
-  name: string;
+  name: string | null;
   email: string | null;
   phone: string | null;
   role: string | null;
@@ -170,10 +170,10 @@ export function fetchCustomerPriceLists(
   customerId: string,
 ): Promise<PageResponse<CustomerPriceListRow>> {
   return http
-    .get<PageResponse<CustomerPriceListRow>>("/v1/price-lists", {
-      params: { scope: "CUSTOMER", scopeId: customerId, page: 0, size: 50 },
+    .get<PageResponse<CustomerPriceListDto>>(`/v1/customers/${customerId}/price-lists`, {
+      params: { page: 0, size: 50 },
     })
-    .then((res) => res.data);
+    .then(({ data }) => ({ ...data, items: data.items.map(priceListView) }));
 }
 
 export interface OverviewWarning {
@@ -192,8 +192,8 @@ export interface OverviewContract {
   status: string;
   effectiveFrom: string;
   effectiveTo: string | null;
-  value: number | null;
-  currency: string;
+  value?: number | null;
+  currency?: string;
 }
 
 export interface OverviewPriceList {
@@ -228,5 +228,33 @@ export interface CustomerOverview {
 }
 
 export function fetchCustomerOverview(id: string): Promise<CustomerOverview> {
-  return http.get<CustomerOverview>(`/v1/customers/${id}/overview`).then((res) => res.data);
+  return http.get<CustomerOverviewDto>(`/v1/customers/${id}/overview`).then(({ data }) => ({
+    customer: data.customer,
+    sections: {
+      contracts: data.contracts,
+      priceLists: data.priceLists && { effective: data.priceLists.effective.map(priceListView) },
+    },
+    warnings: data.alerts,
+    unavailable: ["contracts", "priceLists", "paymentSheets"].filter((section) =>
+      data.warnings.some(
+        (warning) => warning === `${section}: UNAVAILABLE` || warning === `${section}: TIMEOUT`,
+      ),
+    ),
+  }));
+}
+
+// Transport DTOs follow F02. The UI keeps a separate view model; warning text is never parsed for IDs.
+interface CustomerPriceListDto extends Omit<CustomerPriceListRow, "listVersion"> {
+  version: number;
+}
+const priceListView = ({ version, ...item }: CustomerPriceListDto): CustomerPriceListRow => ({
+  ...item,
+  listVersion: version,
+});
+interface CustomerOverviewDto {
+  customer: CustomerOverview["customer"];
+  contracts: NonNullable<CustomerOverview["sections"]["contracts"]> | null;
+  priceLists: { effective: CustomerPriceListDto[] } | null;
+  warnings: string[];
+  alerts: OverviewWarning[];
 }

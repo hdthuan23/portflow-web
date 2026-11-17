@@ -29,7 +29,7 @@ import { errorCodeOf, errorMessage, fieldErrorsOf, isConflict } from "@/shared/l
 
 import { fetchCustomers, type Contact, type Customer } from "../api/customers";
 import { useCreateCustomer, useTaxCodeCheck, useUpdateCustomer } from "../hooks/useCustomers";
-import { customerSchema, isValidTaxCode, normalizeTaxCode, PHONE_PATTERN } from "../schema";
+import { customerSchema, isValidTaxCode, normalizeTaxCode, isValidPhone } from "../schema";
 
 interface FormValues {
   name: string;
@@ -408,7 +408,14 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
                         <Form.Item
                           name={[field.name, "phone"]}
                           rules={[
-                            { pattern: PHONE_PATTERN, message: "Phone number must be 8–20 digits" },
+                            {
+                              validator: (_, value: string | undefined) =>
+                                !value || isValidPhone(value.trim())
+                                  ? Promise.resolve()
+                                  : Promise.reject(
+                                      new Error("Phone number must contain 7–15 digits"),
+                                    ),
+                            },
                           ]}
                         >
                           <Input placeholder="Số điện thoại" />

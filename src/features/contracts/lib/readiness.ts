@@ -11,6 +11,7 @@ export interface ReadinessItem {
   label: string;
 
   ok: boolean | undefined;
+  advisory?: boolean;
 }
 
 export function readinessItems(input: ReadinessInput): ReadinessItem[] {
@@ -18,7 +19,11 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
     {
       key: "customer",
       label:
-        input.customerActive === false ? "The customer is suspended" : "Khách hàng đang hoạt động",
+        input.customerActive === false
+          ? "The customer is suspended"
+          : input.customerActive === true
+            ? "Khách hàng đang hoạt động"
+            : "Trạng thái khách hàng: hệ thống kiểm tra khi gửi",
       ok: input.customerActive,
     },
     { key: "dates", label: "Thời hạn hợp lệ (bắt đầu ≤ kết thúc)", ok: input.datesValid },
@@ -29,12 +34,13 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
     },
     {
       key: "content",
-      label: "Có tệp đính kèm hoặc điều khoản dịch vụ",
-      ok: input.attachmentCount > 0 || !!input.serviceTerms?.trim(),
+      label: "Nội dung/tệp bắt buộc: hệ thống kiểm tra theo cấu hình khi gửi",
+      ok: input.attachmentCount > 0 || !!input.serviceTerms?.trim() ? true : undefined,
+      advisory: true,
     },
   ];
 }
 
 export function isReady(items: ReadinessItem[]): boolean {
-  return items.every((item) => item.ok === true);
+  return items.filter((item) => !item.advisory).every((item) => item.ok !== false);
 }

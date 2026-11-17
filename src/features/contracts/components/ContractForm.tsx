@@ -23,6 +23,7 @@ import dayjs from "dayjs";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 
+import { usePermission } from "@/features/auth";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { useConflictModal } from "@/shared/components/feedback/useConflictModal";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
@@ -87,7 +88,10 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
   const update = useUpdateContract();
   const submit = useSubmitContract();
 
-  const [saved, setSaved] = useState<{ id: string; version: number } | undefined>(
+  const canReadCustomer = usePermission("Customer.Read");
+  const canSubmit = usePermission("Contract.Submit");
+  const [uploading, setUploading] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; version: number | null } | undefined>(
     contract ? { id: contract.id, version: contract.version } : undefined,
   );
   const [attachments, setAttachments] = useState(contract?.attachments ?? []);
@@ -111,15 +115,16 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
   });
 
   const values = useWatch({ control });
-  const busy = isSubmitting || create.isPending || update.isPending || submit.isPending;
+  const busy =
+    uploading || isSubmitting || create.isPending || update.isPending || submit.isPending;
   useUnsavedChangesGuard((isDirty || pendingFiles.length > 0) && !leaveTo && !busy);
 
   useEffect(() => {
     if (leaveTo) navigate(leaveTo);
   }, [leaveTo, navigate]);
 
-  const options = useCustomerOptions(customerQuery, "ACTIVE");
-  const selected = useCustomerOption(values.customerId);
+  const options = useCustomerOptions(customerQuery, "ACTIVE", canReadCustomer);
+  const selected = useCustomerOption(values.customerId, canReadCustomer);
   const customerOptions = useMemo(() => {
     const list = options.data ?? [];
     const current = selected.data;
@@ -180,7 +185,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
       }
     }
     setPendingFiles(failed);
-    return uploaded;
+    return { uploaded, failed };
   };
 
   const save = async (formValues: ContractFormValues): Promise<ContractResponse | undefined> => {
@@ -195,14 +200,20 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
           body: toRequest(formValues),
         });
       } else {
-        create.resetKey();
+        create.reset();
         result = await create.mutateAsync(toRequest(formValues));
       }
       setSaved({ id: result.id, version: result.version });
       reset(formValues);
-      const uploaded = await uploadPending(result.id);
+      const { uploaded, failed } = await uploadPending(result.id);
       setAttachments([...result.attachments, ...uploaded]);
       invalidate(result.id);
+      if (failed.length > 0) {
+        message.warning(
+          "Đã lưu nháp nhưng còn tệp tải lên thất bại. Hãy tải lại hoặc bỏ tệp đó trước khi tiếp tục.",
+        );
+        return undefined;
+      }
       return { ...result, attachments: [...result.attachments, ...uploaded] };
     } catch (error) {
       if (isConflict(error)) {
@@ -235,7 +246,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
         const result = await save(formValues);
         if (!result) return;
         try {
-          submit.resetKey();
+          submit.reset();
           const response = await submit.mutateAsync(result.id);
           const holder = response.workflow.currentStep?.assignees
             .map((person) => person.fullName)
@@ -272,6 +283,10 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
         <ProblemAlert error={submitError} style={{ marginBottom: 16 }} />
       )}
 
+      {options.isError && <ProblemAlert error={options.error} style={{ marginBottom: 16 }} />}
+      {selected.isError && <ProblemAlert error={selected.error} style={{ marginBottom: 16 }} />}
+      {services.isError && <ProblemAlert error={services.error} style={{ marginBottom: 16 }} />}
+      {groups.isError && <ProblemAlert error={groups.error} style={{ marginBottom: 16 }} />}
       <Row gutter={[16, 16]} align="top">
         <Col xs={24} xl={16}>
           <Space direction="vertical" size={16} style={{ width: "100%" }}>
@@ -284,6 +299,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                     <Select
                       {...field}
                       showSearch
+                      disabled={!canReadCustomer}
                       allowClear
                       placeholder="Tìm theo tên, mã hoặc MST"
                       filterOption={false}
@@ -293,22 +309,33 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                       notFoundContent={
                         options.isFetching ? "Searching…" : "No matching active customers"
                       }
-                      options={customerOptions.map((option) => ({
-                        value: option.id,
-                        label: (
-                          <span>
-                            {option.name}{" "}
-                            <Typography.Text type="secondary">
-                              – {option.code} · MST {option.taxCode}
-                            </Typography.Text>
-                            {option.status === "SUSPENDED" && (
-                              <Tag color="error" style={{ marginInlineStart: 6 }}>
-                                Tạm ngưng
-                              </Tag>
-                            )}
-                          </span>
-                        ),
-                      }))}
+                      options={[
+                        ...(contract &&
+                        !customerOptions.some((option) => option.id === contract.customerId)
+                          ? [
+                              {
+                                value: contract.customerId,
+                                label: contract.customerName ?? contract.customerId,
+                              },
+                            ]
+                          : []),
+                        ...customerOptions.map((option) => ({
+                          value: option.id,
+                          label: (
+                            <span>
+                              {option.name}{" "}
+                              <Typography.Text type="secondary">
+                                – {option.code} · MST {option.taxCode}
+                              </Typography.Text>
+                              {option.status === "SUSPENDED" && (
+                                <Tag color="error" style={{ marginInlineStart: 6 }}>
+                                  Tạm ngưng
+                                </Tag>
+                              )}
+                            </span>
+                          ),
+                        })),
+                      ]}
                     />
                   )}
                 />
@@ -363,7 +390,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                   type="warning"
                   showIcon
                   style={{ marginTop: -8, marginBottom: 16 }}
-                  title="Start date has passed – the contract takes effect as soon as it is approved."
+                  title="Ngày bắt đầu đã qua. Hợp đồng chỉ có hiệu lực khi đã duyệt, hoàn tất ký nếu bắt buộc và chưa quá ngày kết thúc."
                 />
               )}
               <Form.Item label="Giá trị" required {...fieldStatus("amount")}>
@@ -397,6 +424,9 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                         options={[
                           { value: "VND", label: "VND" },
                           { value: "USD", label: "USD" },
+                          ...(!["VND", "USD"].includes(field.value)
+                            ? [{ value: field.value, label: field.value }]
+                            : []),
                         ]}
                       />
                     )}
@@ -524,6 +554,8 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                 entityId={saved?.id}
                 attachments={attachments}
                 canUpload
+                disabled={busy}
+                onBusyChange={setUploading}
                 pendingFiles={pendingFiles}
                 onPendingChange={setPendingFiles}
                 onUploaded={(attachment) => {
@@ -552,13 +584,17 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
           >
             Hủy
           </Button>
-          <Button onClick={() => void onSaveDraft()} loading={create.isPending || update.isPending}>
+          <Button
+            onClick={() => void onSaveDraft()}
+            disabled={busy}
+            loading={create.isPending || update.isPending}
+          >
             Lưu nháp
           </Button>
           <Button
             type="primary"
             onClick={() => void onSaveAndSubmit()}
-            disabled={!isReady(readiness)}
+            disabled={busy || !canSubmit || !isReady(readiness)}
             loading={submit.isPending}
             title={
               isReady(readiness)

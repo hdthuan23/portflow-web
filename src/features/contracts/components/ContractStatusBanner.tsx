@@ -8,6 +8,7 @@ import type { ContractHistoryItem, ContractResponse } from "../api/contracts";
 import {
   EXTENSION_MAX_DAYS_AFTER_EXPIRY,
   EXTENSION_MAX_DAYS_BEFORE_EXPIRY,
+  addendumEligibility,
 } from "../lib/addendumEligibility";
 
 interface Props {
@@ -84,7 +85,21 @@ export function ContractStatusBanner({
       });
       break;
     case "APPROVED":
-      if (contract.signingState === "PENDING" || contract.signingState === "IN_PROGRESS") {
+      if (daysToEnd < 0) {
+        banners.push({
+          key: "overdue",
+          type: "warning",
+          title: "Đã duyệt nhưng quá thời hạn và chưa có hiệu lực.",
+          description:
+            "Không thể kích hoạt hoặc bắt đầu phiên ký mới. Có thể hủy có lý do rồi nhân bản nếu cần làm lại.",
+        });
+      } else if (contract.signingState === "FAILED") {
+        banners.push({
+          key: "sign-failed",
+          type: "warning",
+          title: "Ký điện tử chưa thành công – hợp đồng vẫn đang ở trạng thái đã duyệt.",
+        });
+      } else if (contract.signingState === "PENDING" || contract.signingState === "IN_PROGRESS") {
         banners.push({
           key: "sign",
           type: "info",
@@ -105,12 +120,17 @@ export function ContractStatusBanner({
         banners.push({
           key: "expiring",
           type: "warning",
-          title: `Expired on ${formatDate(contract.effectiveTo)} (${daysToEnd} days left). It can be extended with an addendum.`,
-          action: can("CREATE_ADDENDUM") && onExtend && (
-            <Button size="small" onClick={onExtend}>
-              Tạo phụ lục gia hạn
-            </Button>
-          ),
+          title:
+            daysToEnd < 0
+              ? `Đã qua ngày kết thúc ${formatDate(contract.effectiveTo)}; trạng thái đang chờ cập nhật.`
+              : `Ends on ${formatDate(contract.effectiveTo)} (${daysToEnd} days left).`,
+          action: can("CREATE_ADDENDUM") &&
+            addendumEligibility("EXTENSION", contract.status, daysToEnd).allowed &&
+            onExtend && (
+              <Button size="small" onClick={onExtend}>
+                Tạo phụ lục gia hạn
+              </Button>
+            ),
         });
       }
       break;
@@ -121,11 +141,13 @@ export function ContractStatusBanner({
           key: "expired",
           type: "warning",
           title: `Expired ${daysAgo} days ago – ${EXTENSION_MAX_DAYS_AFTER_EXPIRY - daysAgo} days left to extend (CTR-X1).`,
-          action: can("CREATE_ADDENDUM") && onExtend && (
-            <Button size="small" onClick={onExtend}>
-              Gia hạn
-            </Button>
-          ),
+          action: can("CREATE_ADDENDUM") &&
+            addendumEligibility("EXTENSION", contract.status, daysToEnd).allowed &&
+            onExtend && (
+              <Button size="small" onClick={onExtend}>
+                Gia hạn
+              </Button>
+            ),
         });
       } else {
         banners.push({

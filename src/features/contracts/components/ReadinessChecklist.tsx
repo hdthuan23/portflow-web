@@ -5,7 +5,7 @@ import type { ReadinessItem } from "../lib/readiness";
 
 export function ReadinessChecklist({ items }: { items: ReadinessItem[] }) {
   return (
-    <Card size="small" title="Sẵn sàng gửi duyệt">
+    <Card size="small" title="Kiểm tra trước khi gửi">
       <List
         size="small"
         split={false}
@@ -32,7 +32,8 @@ export function ReadinessChecklist({ items }: { items: ReadinessItem[] }) {
         )}
       />
       <Typography.Paragraph type="secondary" style={{ margin: "8px 0 0", fontSize: 12 }}>
-        Hệ thống kiểm tra lại các điều kiện này khi gửi duyệt.
+        Checklist chỉ kiểm tra sơ bộ. Hệ thống xác nhận các trường và tệp bắt buộc theo cấu hình khi
+        gửi duyệt.
       </Typography.Paragraph>
     </Card>
   );

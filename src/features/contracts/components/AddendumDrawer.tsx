@@ -39,6 +39,8 @@ import {
   useSubmitAddendum,
   useUpdateAddendum,
 } from "../hooks/useAddenda";
+import { useAddenda } from "../hooks/useAddenda";
+import { effectiveDateError, extensionEndError } from "../lib/addendumDates";
 import { useServiceGroups, useServices } from "../hooks/useContracts";
 import { addendumEligibility } from "../lib/addendumEligibility";
 import { deltaPct, fromAddendum, toChanges, type AddendumDraft } from "../lib/addendumPayload";
@@ -60,7 +62,6 @@ function defaultEffectiveFrom(type: AddendumType, contract: ContractResponse): s
   const today = todayIso();
   if (type === "EXTENSION") return today;
   if (today < contract.effectiveFrom) return contract.effectiveFrom;
-  if (today > contract.effectiveTo) return contract.effectiveTo;
   return today;
 }
 
@@ -76,11 +77,13 @@ export function AddendumDrawer({ contract, open, onClose, initialType, addendum 
   const firstEligible =
     initialType ??
     TYPE_ORDER.find((type) => addendumEligibility(type, contract.status, daysToEnd).allowed);
+  const create = useCreateAddendum();
   const [step, setStep] = useState(addendum ? 1 : 0);
   const [type, setType] = useState<AddendumType | undefined>(addendum?.type ?? firstEligible);
   const [draft, setDraft] = useState<AddendumDraft | undefined>(
     addendum ? fromAddendum(addendum) : undefined,
   );
+  const [saved, setSaved] = useState<AddendumResponse | undefined>(addendum);
   const [error, setError] = useState<unknown>();
   const [form] = Form.useForm<Record<string, unknown>>();
 
@@ -119,7 +122,7 @@ export function AddendumDrawer({ contract, open, onClose, initialType, addendum 
           form={form}
           contract={contract}
           draft={draft}
-          canBack={!addendum}
+          canBack={!saved}
           onBack={() => setStep(0)}
           onNext={(next) => {
             setDraft(next);
@@ -131,7 +134,9 @@ export function AddendumDrawer({ contract, open, onClose, initialType, addendum 
         <ReviewStep
           contract={contract}
           draft={draft}
-          addendum={addendum}
+          addendum={saved}
+          onSaved={setSaved}
+          create={create}
           onBack={() => setStep(1)}
           onError={setError}
           onDone={onClose}
@@ -229,9 +234,20 @@ function ContentStep({
   const prices = Form.useWatch("prices", form) as Record<string, number | null> | undefined;
   const at = effectiveFrom ? effectiveFrom.format("YYYY-MM-DD") : draft.effectiveFrom;
 
-  const activeServices = contract.services.filter(
-    (line) => !line.validFrom || line.validFrom <= at,
-  );
+  const addenda = useAddenda(contract.id);
+  const projectedServices = (addenda.data ?? [])
+    .filter(
+      (a) => a.type === "SERVICE_ADDITION" && a.status === "APPROVED" && a.effectiveFrom <= at,
+    )
+    .flatMap((a) => ("services" in a.changes ? a.changes.services : []));
+  const activeServices = [
+    ...new Map(
+      [
+        ...contract.services.filter((line) => !line.validFrom || line.validFrom <= at),
+        ...projectedServices,
+      ].map((line) => [line.serviceCode, line]),
+    ).values(),
+  ];
   const current = useCurrentPrices(
     contract.id,
     activeServices.map((line) => line.serviceCode),
@@ -247,10 +263,10 @@ function ContentStep({
   }, [current.data]);
 
   const isExtension = draft.type === "EXTENSION";
-  const disabledDate = (date: Dayjs) =>
-    !isExtension &&
-    (date.isBefore(dayjs(contract.effectiveFrom), "day") ||
-      date.isAfter(dayjs(contract.effectiveTo), "day"));
+  const dateError = (date: string) =>
+    effectiveDateError(draft.type, date, contract.effectiveFrom, contract.effectiveTo);
+  const endError = (date: string) => extensionEndError(date, contract.effectiveTo, at);
+  const disabledDate = (date: Dayjs) => !!dateError(date.format("YYYY-MM-DD"));
 
   const finish = (values: Record<string, unknown>) => {
     const next: AddendumDraft = {
@@ -289,11 +305,19 @@ function ContentStep({
       <Form.Item
         name="effectiveFrom"
         label="Ngày hiệu lực"
-        rules={[{ required: true, message: "Select an effective date" }]}
+        rules={[
+          { required: true, message: "Select an effective date" },
+          {
+            validator: (_, value: Dayjs | undefined) => {
+              const error = value && dateError(value.format("YYYY-MM-DD"));
+              return error ? Promise.reject(new Error(error)) : Promise.resolve();
+            },
+          },
+        ]}
         extra={
           effectiveFrom
             ? effectiveFrom.format("YYYY-MM-DD") <= todayIso()
-              ? "Áp dụng ngay khi được duyệt."
+              ? "Phải được duyệt cuối trong ngày hiệu lực; nếu ngày đã qua cần yêu cầu sửa và gửi lại."
               : `Will be applied automatically on ${effectiveFrom.format("DD/MM/YYYY")}.`
             : undefined
         }
@@ -314,15 +338,22 @@ function ContentStep({
           <Form.Item
             name="newEffectiveTo"
             label="Ngày kết thúc mới"
+            dependencies={["effectiveFrom"]}
             rules={[
               { required: true, message: "Select a new end date" },
               {
-                validator: (_, value: Dayjs | undefined) =>
-                  !value || value.isAfter(dayjs(contract.effectiveTo), "day")
-                    ? Promise.resolve()
-                    : Promise.reject(
-                        new Error(`Must be after ${formatDate(contract.effectiveTo)}`),
-                      ),
+                validator: (_, value: Dayjs | undefined) => {
+                  const error =
+                    value &&
+                    extensionEndError(
+                      value.format("YYYY-MM-DD"),
+                      contract.effectiveTo,
+                      (form.getFieldValue("effectiveFrom") as Dayjs | undefined)?.format(
+                        "YYYY-MM-DD",
+                      ) ?? at,
+                    );
+                  return error ? Promise.reject(new Error(error)) : Promise.resolve();
+                },
               },
             ]}
           >
@@ -330,7 +361,7 @@ function ContentStep({
               format="DD/MM/YYYY"
               style={{ width: "100%" }}
               aria-label="Ngày kết thúc mới"
-              disabledDate={(date) => !date.isAfter(dayjs(contract.effectiveTo), "day")}
+              disabledDate={(date) => !!endError(date.format("YYYY-MM-DD"))}
             />
           </Form.Item>
           <Space style={{ marginTop: -12, marginBottom: 16 }}>
@@ -399,6 +430,13 @@ function ContentStep({
         </Row>
       )}
 
+      {current.isError && draft.type === "PRICE_CHANGE" && (
+        <ProblemAlert error={current.error} style={{ marginBottom: 12 }} />
+      )}
+      {addenda.isError && <ProblemAlert error={addenda.error} style={{ marginBottom: 12 }} />}
+      {services.isError && draft.type === "SERVICE_ADDITION" && (
+        <ProblemAlert error={services.error} style={{ marginBottom: 12 }} />
+      )}
       {draft.type === "PRICE_CHANGE" && (
         <Form.Item
           label={`Đơn giá mới (${contract.value.currency}) – chỉ nhập dịch vụ cần đổi`}
@@ -434,6 +472,7 @@ function ContentStep({
                       render: (_: unknown, line: { serviceCode: string }) => {
                         const price = currentPrices[line.serviceCode];
                         if (current.isLoading) return "…";
+                        if (current.isError) return "Không tải được giá";
                         return price ? (
                           <span>
                             {formatMoney(price.unitPrice, contract.value.currency)}
@@ -519,6 +558,7 @@ function ContentStep({
             groups={groups.data ?? []}
             excludeCodes={[
               ...contract.services.map((line) => line.serviceCode),
+              ...projectedServices.map((row) => row.serviceCode),
               ...added.map((row) => row.serviceCode),
             ]}
             onCancel={() => setPickerOpen(false)}
@@ -553,20 +593,24 @@ function ReviewStep({
   onBack,
   onError,
   onDone,
+  onSaved,
+  create,
 }: {
   contract: ContractResponse;
   draft: AddendumDraft;
   addendum?: AddendumResponse;
   onBack(): void;
+  create: ReturnType<typeof useCreateAddendum>;
+  onSaved(addendum: AddendumResponse): void;
   onError(error: unknown): void;
   onDone(): void;
 }) {
   const { message } = App.useApp();
+  const canSubmit = usePermission("Addendum.Submit");
   const navigate = useNavigate();
   const showConflict = useConflictModal();
   const services = useServices();
   const canReadPrices = usePermission("PriceList.Read");
-  const create = useCreateAddendum();
   const update = useUpdateAddendum();
   const submit = useSubmitAddendum();
   const invalidate = useInvalidateAddendum();
@@ -582,7 +626,6 @@ function ReviewStep({
       { unitPrice: Number(segment.unitPrice), scope: segment.scope },
     ]),
   );
-  const [savedId, setSavedId] = useState<string | undefined>(addendum?.id);
 
   const save = async (): Promise<AddendumResponse | undefined> => {
     onError(undefined);
@@ -592,11 +635,12 @@ function ReviewStep({
       changes: toChanges(draft, contract.value.currency),
     };
     try {
-      if (addendum)
-        return await update.mutateAsync({ id: addendum.id, version: addendum.version, body });
-      if (savedId) return undefined;
-      create.resetKey();
-      return await create.mutateAsync({ contractId: contract.id, body });
+      const result = addendum
+        ? await update.mutateAsync({ id: addendum.id, version: addendum.version, body })
+        : await create.mutateAsync({ contractId: contract.id, body });
+      onSaved(result);
+      invalidate(result.id, contract.id);
+      return result;
     } catch (error) {
       if (isConflict(error)) showConflict(error, onDone);
       else onError(error);
@@ -618,11 +662,17 @@ function ReviewStep({
 
   const saveAndSubmit = async () => {
     const result = await save();
-    const id = result?.id ?? savedId;
-    if (!id) return;
-    setSavedId(id);
+    // Never submit the previously saved revision when the current save failed.
+    if (!result) return;
+    const id = result.id;
+    if (!result.allowedActions?.includes("SUBMIT")) {
+      message.warning(
+        "Đã lưu nháp. Hồ sơ hiện chưa đủ điều kiện gửi duyệt; mở bản nháp để kiểm tra nội dung, tệp và cấu hình.",
+      );
+      return;
+    }
     try {
-      submit.resetKey();
+      submit.reset();
       const response = await submit.mutateAsync(id);
       const holder = response.workflow.currentStep?.assignees
         .map((person) => person.fullName)
@@ -634,6 +684,7 @@ function ReviewStep({
           : "Addendum submitted for approval",
       );
     } catch (error) {
+      invalidate(id, contract.id);
       onError(error);
     }
   };
@@ -641,18 +692,19 @@ function ReviewStep({
   const busy = create.isPending || update.isPending || submit.isPending;
   return (
     <>
+      {current.isError && <ProblemAlert error={current.error} style={{ marginBottom: 12 }} />}
       <AddendumChangesView
         draft={draft}
         contract={contract}
         catalog={services.data}
         currentPrices={currentPrices}
       />
-      {savedId && !addendum && (
+      {addendum && (
         <Alert
           type="info"
           showIcon
           style={{ marginTop: 12 }}
-          title="Addendum saved as draft – click again to submit for approval."
+          title={`Bản nháp đã lưu: ${addendum.number}. Có thể quay lại chỉnh sửa hoặc thử gửi lại.`}
         />
       )}
       <Flex justify="space-between" style={{ marginTop: 24 }} gap={8} wrap>
@@ -663,11 +715,16 @@ function ReviewStep({
           <Button
             onClick={() => void saveDraft()}
             loading={create.isPending || update.isPending}
-            disabled={!!savedId && !addendum}
+            disabled={busy}
           >
             Lưu nháp
           </Button>
-          <Button type="primary" onClick={() => void saveAndSubmit()} loading={submit.isPending}>
+          <Button
+            type="primary"
+            onClick={() => void saveAndSubmit()}
+            disabled={busy || !canSubmit}
+            loading={submit.isPending}
+          >
             Lưu & gửi duyệt
           </Button>
         </Space>

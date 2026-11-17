@@ -1,3 +1,4 @@
+import { fetchDocumentPdf, type ContractPdf } from "./pdf";
 import { idempotencyHeader, ifMatchHeader } from "@/shared/hooks/useIdempotentMutation";
 import { http } from "@/shared/lib/http";
 import type { PageResponse, PersonRef } from "@/shared/types/api";
@@ -125,7 +126,7 @@ export interface ContractResponse {
   approvedAt: string | null;
   activatedAt: string | null;
   cancelReason: string | null;
-  version: number;
+  version: number | null;
   createdAt: string;
   updatedAt: string;
   allowedActions: ContractAction[];
@@ -223,7 +224,7 @@ export function createContract(body: ContractRequest, key: string): Promise<Cont
 
 export function updateContract(
   id: string,
-  version: number,
+  version: number | null,
   body: ContractRequest,
 ): Promise<ContractResponse> {
   return http
@@ -279,8 +280,6 @@ export function fetchTermsAt(id: string, at: string): Promise<ContractTerms> {
     .then((res) => res.data);
 }
 
-export function fetchContractPdf(id: string): Promise<Blob> {
-  return http
-    .get<Blob>(`/v1/contracts/${id}/pdf`, { responseType: "blob", timeout: 30_000 })
-    .then((res) => res.data);
+export function fetchContractPdf(id: string): Promise<ContractPdf> {
+  return fetchDocumentPdf(`/v1/contracts/${id}/pdf`);
 }

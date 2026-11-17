@@ -70,11 +70,11 @@ const MESSAGES: Record<string, string> = {
   CTR_NOT_EDITABLE: "A contract can only be edited while in Draft or Change requested status.",
   CTR_CUSTOMER_NOT_ACTIVE:
     "The customer is suspended – a new contract cannot be created or submitted for approval.",
-  CTR_ATTACHMENT_REQUIRED: "At least one attachment or service terms are required.",
+  CTR_ATTACHMENT_REQUIRED: "Hồ sơ chưa đáp ứng yêu cầu nội dung hoặc tệp đính kèm theo cấu hình.",
   CTR_UNKNOWN_SERVICE: "A service code is no longer in the catalog.",
   CTR_ALREADY_IN_WORKFLOW: "The contract is already in an approval workflow.",
   CTR_CANCEL_REASON_REQUIRED:
-    "Cancelling an active contract requires a reason of at least 10 characters.",
+    "Hủy hợp đồng đã duyệt hoặc đang hiệu lực cần lý do ít nhất 10 ký tự sau khi bỏ khoảng trắng đầu/cuối.",
   CTR_CRITICAL_FIELD_READONLY: "Critical terms can only be changed through an addendum.",
   CTR_VERSION_CONFLICT: "This contract was just updated by someone else.",
   ADD_NOT_FOUND: "Addendum not found, or you do not have permission to view it.",
@@ -131,7 +131,9 @@ export function statusOf(error: unknown): number | undefined {
 
 export function errorMessage(error: unknown): string {
   const problem = problemOf(error);
+  const f04Detail = /^(CTR_|ADD_)/.test(problem?.errorCode ?? "") ? problem?.detail : undefined;
   const text =
+    f04Detail ||
     (problem?.errorCode && MESSAGES[problem.errorCode]) ||
     problem?.detail ||
     (axios.isAxiosError(error) && !error.response
