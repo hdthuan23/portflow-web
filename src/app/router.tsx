@@ -121,6 +121,10 @@ export const routes: RouteObject[] = [
                     element: guarded(["PriceList.Read"], lazyPage(pricing, "PriceResolvePage")),
                   },
                   {
+                    path: "addenda",
+                    element: guarded(["PriceList.Read"], lazyPage(pricing, "PriceAddendaPage")),
+                  },
+                  {
                     path: ":id",
                     element: guarded(["PriceList.Read"], lazyPage(pricing, "PriceListDetailPage")),
                   },

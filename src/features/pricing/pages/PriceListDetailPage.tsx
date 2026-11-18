@@ -443,8 +443,9 @@ export function PriceListDetailPage() {
           style={{ marginBottom: 12 }}
           title={
             <>
-              Tạo từ <Link to={`/addenda/${detail.sourceAddendumId}`}>phụ lục đổi giá</Link> (duyệt
-              theo phụ lục, không qua quy trình bảng giá).
+              Tạo từ{" "}
+              <Link to={`/pricing/addenda?contractId=${detail.scopeId}`}>phụ lục đổi giá</Link>{" "}
+              (duyệt theo phụ lục, không qua quy trình bảng giá).
             </>
           }
         />

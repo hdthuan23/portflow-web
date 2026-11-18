@@ -100,6 +100,9 @@ export function PriceListPage() {
             <Link to="/pricing/resolve">
               <Button icon={<SearchOutlined />}>Xem trước đơn giá</Button>
             </Link>
+            <Link to="/pricing/addenda">
+              <Button>Phụ lục đổi giá</Button>
+            </Link>
             <Can permission="PriceList.Create">
               <Link to="/pricing/new">
                 <Button type="primary" icon={<PlusOutlined />}>
