@@ -65,7 +65,7 @@ export function CreatePaymentSheetPage() {
           type="info"
           showIcon
           style={{ marginBottom: 20 }}
-          title="Kỳ sản lượng dưới đây là dữ liệu mẫu đã nạp vào DB để thử bước lập bảng. F06 chưa nối với Billing để xác nhận khi trình duyệt."
+          title="Kỳ đã khóa và sản lượng xác nhận được lấy từ Volume. Billing kiểm tra lại dữ liệu khi lập bảng."
         />
         <Form<FormValues>
           form={form}
