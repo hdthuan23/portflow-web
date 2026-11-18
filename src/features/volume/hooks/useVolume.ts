@@ -16,9 +16,18 @@ import {
   lockPeriod,
   releaseHold,
   reopenPeriod,
+  fetchActiveContracts,
   type CreatePeriodRequest,
   type RecordRequest,
 } from "../api/volume";
+
+export function useActiveContracts() {
+  return useQuery({
+    queryKey: ["volume", "contracts"],
+    queryFn: fetchActiveContracts,
+    staleTime: 5 * 60_000,
+  });
+}
 
 export const volumeKeys = {
   all: ["volume"] as const,

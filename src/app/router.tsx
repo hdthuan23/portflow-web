@@ -134,6 +134,10 @@ export const routes: RouteObject[] = [
                 ),
               },
               {
+                path: "volume/contracts",
+                element: guarded(["Volume.Read"], lazyPage(volume, "VolumeContractLookupPage")),
+              },
+              {
                 path: "volume",
                 element: guarded(["Volume.Read"], lazyPage(volume, "VolumePeriodPage")),
               },

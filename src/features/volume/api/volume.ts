@@ -100,6 +100,19 @@ export interface BatchResult {
   updated: number;
 }
 
+export interface ContractOption {
+  contractId: string;
+  contractNumber: string;
+  customerId: string;
+  customerName: string;
+  effectiveFrom: string;
+  effectiveTo: string;
+}
+
+export function fetchActiveContracts(): Promise<ContractOption[]> {
+  return http.get<ContractOption[]>("/v1/volume-periods/contracts").then((res) => res.data);
+}
+
 export function fetchPeriod(id: string): Promise<PeriodResponse> {
   return http.get<PeriodResponse>(`/v1/volume-periods/${id}`).then((res) => res.data);
 }

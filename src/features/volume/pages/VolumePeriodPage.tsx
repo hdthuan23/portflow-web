@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   App,
   Alert,
@@ -23,6 +23,7 @@ import {
   Upload,
 } from "antd";
 import {
+  ArrowLeftOutlined,
   DownloadOutlined,
   FilePdfOutlined,
   PlusOutlined,
@@ -48,6 +49,7 @@ import {
   useReopenVolumePeriod,
   useVolumePeriod,
   useVolumeSummary,
+  useActiveContracts,
 } from "../hooks/useVolume";
 import type { PeriodStatus, RecordRequest } from "../api/volume";
 
@@ -159,7 +161,18 @@ export function VolumePeriodPage() {
 function VolumeWorkspace() {
   const [status, setStatus] = useState<"ALL" | PeriodStatus>("ALL");
   const periods = useVolumePeriods(status === "ALL" ? undefined : { status });
+  const activeContractsQuery = useActiveContracts();
   const canRecord = usePermission("Volume.Record");
+
+  const contractMap = (activeContractsQuery.data ?? []).reduce<Record<string, string>>((acc, item) => {
+    acc[item.contractId] = item.contractNumber;
+    return acc;
+  }, { ...contractNames });
+
+  const customerMap = (activeContractsQuery.data ?? []).reduce<Record<string, string>>((acc, item) => {
+    acc[item.customerId] = item.customerName;
+    return acc;
+  }, { ...customerNames });
 
   return (
     <>
@@ -220,13 +233,13 @@ function VolumeWorkspace() {
               {
                 title: "Hợp đồng",
                 dataIndex: "contractId",
-                render: (id: string) => contractNames[id] ?? id,
+                render: (id: string) => contractMap[id] ?? id,
                 ellipsis: true,
               },
               {
                 title: "Khách hàng",
                 dataIndex: "customerId",
-                render: (id: string) => customerNames[id] ?? id,
+                render: (id: string) => customerMap[id] ?? id,
                 ellipsis: true,
               },
               {
@@ -250,8 +263,31 @@ function VolumeWorkspace() {
 function CreatePeriod() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialContractId = searchParams.get("contractId");
   const create = useCreateVolumePeriod();
+  const activeContractsQuery = useActiveContracts();
   const [form] = Form.useForm<PeriodForm>();
+
+  const contractOptions = (activeContractsQuery.data && activeContractsQuery.data.length > 0)
+    ? activeContractsQuery.data.map((c) => ({
+        contractId: c.contractId,
+        contractNumber: c.contractNumber,
+        customerId: c.customerId,
+        label: `${c.contractNumber} – ${c.customerName}`,
+        defaultDates: [dayjs("2026-12-01"), dayjs("2026-12-31")] as [Dayjs, Dayjs],
+      }))
+    : availableContracts;
+
+  useEffect(() => {
+    if (initialContractId && contractOptions.length > 0) {
+      const match = contractOptions.find((c) => c.contractId === initialContractId);
+      if (match) {
+        fillContract(match);
+      }
+    }
+  }, [initialContractId, activeContractsQuery.data]);
+
   const [extractedInfo, setExtractedInfo] = useState<{
     title: string;
     contract: string;
@@ -259,7 +295,7 @@ function CreatePeriod() {
     recordsCount: number;
   } | null>(null);
 
-  const fillContract = (item: (typeof availableContracts)[0]) => {
+  const fillContract = (item: (typeof contractOptions)[0]) => {
     form.setFieldsValue({
       contractId: item.contractId,
       customerId: item.customerId,
@@ -332,7 +368,11 @@ function CreatePeriod() {
       <PageHeader
         title="Sản lượng"
         subtitle="Tạo kỳ sản lượng và quản lý dữ liệu chốt kỳ."
-        extra={<Button onClick={() => navigate("/volume")}>Quay lại danh sách</Button>}
+        extra={
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/volume")}>
+            Về danh sách sản lượng
+          </Button>
+        }
       />
       <Card title="Tạo kỳ sản lượng" style={{ maxWidth: 760 }}>
         <Card
@@ -403,12 +443,11 @@ function CreatePeriod() {
                 Lưu ý nghiệp vụ: Mỗi hợp đồng chỉ được có 1 kỳ trong cùng khoảng thời gian (không được chồng lấn). Kỳ tháng 10 và 11 đã có dữ liệu mẫu. Bạn có thể bấm chọn nhanh để tạo kỳ mới cho Tháng 12/2026:
               </Typography.Text>
               <Space wrap>
-                <Button size="small" type="dashed" onClick={() => fillContract(availableContracts[0])}>
-                  Điền HĐ Biển Xanh (Tháng 12/2026)
-                </Button>
-                <Button size="small" type="dashed" onClick={() => fillContract(availableContracts[1])}>
-                  Điền HĐ Sao Mai (Tháng 12/2026)
-                </Button>
+                {contractOptions.slice(0, 3).map((c) => (
+                  <Button key={c.contractId} size="small" type="dashed" onClick={() => fillContract(c)}>
+                    Điền {c.contractNumber}
+                  </Button>
+                ))}
               </Space>
             </Space>
           }
@@ -417,12 +456,13 @@ function CreatePeriod() {
           <Form.Item name="contractId" label="Hợp đồng áp dụng" rules={[{ required: true, message: "Chọn hoặc nhập hợp đồng" }]}>
             <Select
               placeholder="Chọn hợp đồng trong danh mục"
-              options={availableContracts.map((c) => ({
+              loading={activeContractsQuery.isLoading}
+              options={contractOptions.map((c) => ({
                 value: c.contractId,
                 label: c.label,
               }))}
               onChange={(value) => {
-                const found = availableContracts.find((c) => c.contractId === value);
+                const found = contractOptions.find((c) => c.contractId === value);
                 if (found) {
                   form.setFieldsValue({
                     customerId: found.customerId,
@@ -456,6 +496,7 @@ function CreatePeriod() {
 }
 
 function VolumePeriodDetail({ periodId }: { periodId: string }) {
+  const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const period = useVolumePeriod(periodId);
   const canRecord = usePermission("Volume.Record");
@@ -568,6 +609,9 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         subtitle={`${data.periodFrom} – ${data.periodTo}`}
         extra={
           <Space>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/volume")}>
+              Về danh sách sản lượng
+            </Button>
             {!canRecord && (
               <Tag color="cyan" style={{ padding: "4px 8px" }}>
                 Kinh doanh (Chỉ đọc)

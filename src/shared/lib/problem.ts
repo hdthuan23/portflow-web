@@ -93,6 +93,36 @@ const MESSAGES: Record<string, string> = {
   PRC_VERSION_NOT_LATEST: "A new version can only be created from the latest approved version.",
   PRC_USED_IN_BILLING:
     "This price list has been used to issue a payment statement – it cannot be edited.",
+
+  // Module Volume (F06) - Thông báo lỗi nghiệp vụ Khai thác & Sản lượng
+  VOL_PERIOD_NOT_FOUND: "Không tìm thấy kỳ sản lượng yêu cầu.",
+  VOL_RECORD_NOT_FOUND: "Không tìm thấy bản ghi sản lượng.",
+  VOL_CONTRACT_NOT_BILLABLE: "Hợp đồng chưa sẵn sàng hoặc không ở trạng thái hiệu lực (ACTIVE).",
+  VOL_PERIOD_OUTSIDE_CONTRACT: "Khoảng thời gian kỳ sản lượng nằm ngoài thời hạn hiệu lực của hợp đồng.",
+  VOL_PERIOD_OVERLAP: "Khoảng thời gian này đã có kỳ sản lượng cho hợp đồng được chọn (trùng lặp kỳ). Vui lòng chọn khoảng thời gian khác.",
+  VOL_PERIOD_LOCKED: "Kỳ sản lượng này đã bị khóa chốt số liệu. Không thể thêm, sửa hoặc xóa bản ghi.",
+  VOL_INVALID_TRANSITION: "Trạng thái kỳ sản lượng không cho phép thực hiện thao tác này.",
+  VOL_PENDING_RECORDS: "Còn các bản ghi sản lượng đang chờ đối soát (Pending). Vui lòng xác nhận đối soát toàn bộ trước khi khóa kỳ.",
+  VOL_PERIOD_HELD_BY_BILLING: "Kỳ sản lượng này đang được phòng Tính cước (Billing) sử dụng lập bảng thanh toán. Không thể mở lại.",
+  VOL_PERIOD_NOT_LOCKED: "Kỳ sản lượng hiện chưa khóa.",
+  VOL_PERIOD_CHANGED_SINCE_CALC: "Kỳ sản lượng đã có thay đổi số liệu sau khi tính cước.",
+  VOL_REOPEN_REASON_REQUIRED: "Mở lại kỳ sản lượng yêu cầu phải nhập lý do cụ thể (tối thiểu 10 ký tự).",
+  VOL_RECORD_INVALID: "Thông tin bản ghi sản lượng không hợp lệ. Vui lòng kiểm tra lại dịch vụ, số lượng và ngày phát sinh.",
+  VOL_UNKNOWN_SERVICE: "Mã dịch vụ không tồn tại trong danh mục dịch vụ cảng hoặc đang bị vô hiệu hóa.",
+  VOL_UOM_MISMATCH: "Đơn vị tính không khớp với đơn vị chuẩn của dịch vụ trong danh mục.",
+  VOL_DATE_OUT_OF_PERIOD: "Ngày phát sinh của bản ghi nằm ngoài khoảng thời gian của kỳ sản lượng.",
+  VOL_DUPLICATE_REFERENCE: "Trùng lặp số tham chiếu/số phiếu (EIR, chứng từ) trong cùng đợt ghi nhận.",
+  VOL_BATCH_TOO_LARGE: "Số lượng bản ghi trong một lần cập nhật vượt quá giới hạn 2.000 dòng.",
+  VOL_RECORD_VERSION_CONFLICT: "Bản ghi này vừa được người khác cập nhật. Vui lòng tải lại trang.",
+  VOL_PERIOD_DELETE_NOT_ALLOWED: "Chỉ được xóa kỳ sản lượng đang mở và chưa có bất kỳ dữ liệu sản lượng nào.",
+  VOL_PERIOD_NOT_EMPTY: "Kỳ sản lượng đã có bản ghi phát sinh, không thể xóa.",
+  VOL_IMPORT_DUPLICATE_FILE: "Tệp dữ liệu này đã được tải lên cho kỳ sản lượng trước đó.",
+  VOL_IMPORT_NOT_VALIDATED: "Chỉ tệp dữ liệu đã kiểm tra hợp lệ 100% mới được áp dụng vào hệ thống.",
+  VOL_IMPORT_NOT_FOUND: "Không tìm thấy phiên tải lên dữ liệu.",
+  VOL_IMPORT_ALREADY_COMMITTED: "Đợt nhập dữ liệu đã được ghi nhận vào hệ thống thành công.",
+  VOL_FILE_TOO_LARGE: "Tệp tải lên vượt quá dung lượng tối đa cho phép (10 MB).",
+  VOL_FILE_TYPE_NOT_ALLOWED: "Định dạng tệp không được hỗ trợ. Vui lòng chọn tệp Excel (.xlsx) hoặc CSV.",
+
   SYS_CONCURRENT_MODIFICATION: "Dữ liệu vừa được người khác cập nhật. Vui lòng tải lại.",
   SYS_VALIDATION: "Dữ liệu chưa hợp lệ.",
   SYS_FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
@@ -139,5 +169,5 @@ export function errorMessage(error: unknown): string {
     (axios.isAxiosError(error) && !error.response
       ? "Không kết nối được máy chủ PortFlow."
       : "Đã xảy ra lỗi.");
-  return problem?.correlationId ? `${text} (Mã tra cứu: ${problem.correlationId})` : text;
+  return text;
 }
