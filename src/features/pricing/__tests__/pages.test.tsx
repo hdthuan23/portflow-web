@@ -50,6 +50,9 @@ vi.mock("@/features/catalog/api/catalog", async (importOriginal) => ({
 vi.mock("@/features/pricing/api/priceLists", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPriceList: mocks.fetchPriceList,
+  fetchResolverPriority: vi.fn(() =>
+    Promise.resolve(["CONTRACT", "CUSTOMER", "SERVICE_GROUP", "GLOBAL"]),
+  ),
   fetchPriceLists: vi.fn(() => Promise.resolve({ items: [], total: 0, page: 0, size: 20 })),
   fetchVersions: vi.fn(() => Promise.resolve([])),
   fetchComparison: vi.fn(() =>
@@ -228,6 +231,21 @@ describe("PriceListDetailPage", () => {
 });
 
 describe("PriceResolvePage", () => {
+  it("does not resolve periods outside contract validity", async () => {
+    mocks.resolvePrices.mockClear();
+    renderWithProviders(<PriceResolvePage />, {
+      route:
+        "/pricing/resolve?contractId=k1&from=2025-12-01&to=2025-12-31&serviceCode=STO-CONT-DAY&run=1",
+      path: "/pricing/resolve",
+      me: SALES,
+    });
+    expect(
+      await screen.findByText("Kỳ phải nằm trong thời gian hiệu lực hợp đồng"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem đơn giá" })).toBeDisabled();
+    expect(mocks.resolvePrices).not.toHaveBeenCalled();
+  });
+
   it("renders price segments by scope and gaps", async () => {
     mocks.resolvePrices.mockResolvedValue({
       segments: [
