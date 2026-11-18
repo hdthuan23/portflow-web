@@ -8,7 +8,16 @@ export function documentQueryKeys(
     case "ADDENDUM":
       return [["addendum", documentId]];
     case "PRICE_LIST":
-      return [["price-list", documentId], ["price-lists"]];
+      return [
+        ["price-list"],
+        ["price-lists"],
+        ["price-list-versions"],
+        ["price-compare"],
+        ["price-history"],
+        ["resolve"],
+        ["overlap-check"],
+        ["global-reference"],
+      ];
     default:
       return [];
   }

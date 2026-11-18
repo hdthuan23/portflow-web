@@ -100,6 +100,12 @@ const SALES = meFixture({
   permissions: ["PriceList.Read", "PriceList.Create", "PriceList.Submit"],
 });
 
+const SALES_STD = meFixture({
+  username: "sales01",
+  roles: ["SALES"],
+  permissions: ["PriceList.Read", "PriceList.Create", "PriceList.Submit", "Pricing.ManageStandard"],
+});
+
 function priceList(overrides: Partial<PriceListDetail> = {}): PriceListDetail {
   return {
     id: "p1",
@@ -140,12 +146,20 @@ function priceList(overrides: Partial<PriceListDetail> = {}): PriceListDetail {
 }
 
 describe("CreatePriceListPage", () => {
+  it("disables standard scopes for a creator without ManageStandard", async () => {
+    mocks.checkOverlap.mockResolvedValue({ ok: true, conflicts: [] });
+    renderWithProviders(<CreatePriceListPage />, { route: "/pricing/new", me: SALES });
+    expect(await screen.findByRole("radio", { name: "Toàn hệ thống" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Nhóm DV" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Khách hàng" })).not.toBeDisabled();
+  });
+
   it("warns about overlap in real time and locks UoM to the catalog", async () => {
     mocks.checkOverlap.mockResolvedValue({ ok: false, conflicts: ["BG-2026-900001"] });
     renderWithProviders(<CreatePriceListPage />, {
       route: "/pricing/new?scope=GLOBAL",
       path: "/pricing/new",
-      me: SALES,
+      me: SALES_STD,
     });
 
     expect(await screen.findByTestId("overlap-alert", {}, { timeout: 3000 })).toHaveTextContent(

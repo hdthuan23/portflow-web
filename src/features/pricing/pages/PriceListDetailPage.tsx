@@ -42,6 +42,7 @@ import { errorCodeOf, errorMessage, isConflict, statusOf } from "@/shared/lib/pr
 import type { PriceLine, PriceListDetail } from "../api/priceLists";
 import { CompareTable } from "../components/CompareTable";
 import { HeaderDrawer } from "../components/HeaderDrawer";
+import { PriceHistory } from "../components/PriceHistory";
 import { NewVersionModal } from "../components/NewVersionModal";
 import { PriceLinesEditor } from "../components/PriceLinesEditor";
 import { lineProblems, newLine, toLineInputs, type EditableLine } from "../lines";
@@ -592,6 +593,11 @@ export function PriceListDetailPage() {
                   key: "history",
                   label: "Lịch sử",
                   children: <HistoryTimeline entries={historyEntries} />,
+                },
+                {
+                  key: "changes",
+                  label: "Lịch sử thay đổi",
+                  children: <PriceHistory id={id} />,
                 },
               ]}
             />
