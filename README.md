@@ -320,3 +320,8 @@ Thư mục `docs/design/` (tiếng Việt) mô tả thiết kế từng màn hì
 | `05-hop-dong-phu-luc.md`          | Hợp đồng và phụ lục                                   |
 | `06-danh-muc-bang-gia.md`         | Danh mục dịch vụ và bảng giá                          |
 | `07-quan-tri-workflow.md`         | Quản trị định nghĩa workflow                          |
+
+
+## Frontend ESign
+
+Xem [hướng dẫn ESign](docs/f08-esign.md) cho phạm vi thay đổi, cách chạy và backend cần tích hợp.

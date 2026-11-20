@@ -51,6 +51,7 @@ export const NAVIGATION: NavGroup[] = [
     key: "business",
     title: "Nghiệp vụ",
     items: [
+      { path: "/esign", label: "Ký điện tử", icon: <SafetyOutlined />, anyOf: ["ESign.Read"] },
       { path: "/customers", label: "Khách hàng", icon: <TeamOutlined />, anyOf: ["Customer.Read"] },
       {
         path: "/contracts",
@@ -80,6 +81,12 @@ export const NAVIGATION: NavGroup[] = [
     key: "admin",
     title: "Quản trị",
     items: [
+      {
+        path: "/admin/signing-sessions",
+        label: "Xử lý phiên ký",
+        icon: <SafetyOutlined />,
+        anyOf: ["ESign.Admin"],
+      },
       { path: "/admin/users", label: "Người dùng", icon: <UserOutlined />, anyOf: ["User.Admin"] },
       {
         path: "/admin/departments",

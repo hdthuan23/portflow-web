@@ -35,6 +35,7 @@ const volume = () => import("@/features/volume");
 const billing = () => import("@/features/billing");
 const audit = () => import("@/features/audit");
 const delegation = () => import("@/features/delegation");
+const esign = () => import("@/features/esign");
 const admin = () => import("@/features/admin");
 
 function guarded(anyOf: string[], element: ReactNode) {
@@ -56,6 +57,11 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: lazyPage(inbox, "InboxPage") },
               { path: "account", element: <AccountPage /> },
+              { path: "esign", element: guarded(["ESign.Read"], lazyPage(esign, "ESignPage")) },
+              {
+                path: "admin/signing-sessions",
+                element: guarded(["ESign.Admin"], lazyPage(esign, "ESignAdminPage")),
+              },
               {
                 path: "delegations",
                 element: guarded(["Delegation.Manage"], lazyPage(delegation, "DelegationPage")),
