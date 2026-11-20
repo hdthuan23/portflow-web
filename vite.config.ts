@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": {
           target: env.API_PROXY_TARGET || "http://localhost:8080",
+          ws: true,
           changeOrigin: true,
         },
       },
