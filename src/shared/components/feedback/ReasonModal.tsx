@@ -67,7 +67,13 @@ export function ReasonModal({
               ? [{ required: true, whitespace: true, message: "Please enter a reason" }]
               : []),
             ...(minLength > 1
-              ? [{ min: minLength, message: `At least ${minLength} characters` }]
+              ? [
+                  {
+                    min: minLength,
+                    transform: (value: string | undefined) => value?.trim(),
+                    message: `At least ${minLength} characters`,
+                  },
+                ]
               : []),
           ]}
         >

@@ -121,6 +121,10 @@ export const routes: RouteObject[] = [
                     element: guarded(["PriceList.Read"], lazyPage(pricing, "PriceResolvePage")),
                   },
                   {
+                    path: "addenda",
+                    element: guarded(["PriceList.Read"], lazyPage(pricing, "PriceAddendaPage")),
+                  },
+                  {
                     path: ":id",
                     element: guarded(["PriceList.Read"], lazyPage(pricing, "PriceListDetailPage")),
                   },
@@ -134,7 +138,19 @@ export const routes: RouteObject[] = [
                 ),
               },
               {
+                path: "volume/contracts",
+                element: guarded(["Volume.Read"], lazyPage(volume, "VolumeContractLookupPage")),
+              },
+              {
                 path: "volume",
+                element: guarded(["Volume.Read"], lazyPage(volume, "VolumePeriodPage")),
+              },
+              {
+                path: "volume/periods/new",
+                element: guarded(["Volume.Record"], lazyPage(volume, "VolumePeriodPage")),
+              },
+              {
+                path: "volume/periods/:periodId",
                 element: guarded(["Volume.Read"], lazyPage(volume, "VolumePeriodPage")),
               },
               {
@@ -145,6 +161,13 @@ export const routes: RouteObject[] = [
                     element: guarded(
                       ["PaymentSheet.Read"],
                       lazyPage(billing, "PaymentSheetListPage"),
+                    ),
+                  },
+                  {
+                    path: "new",
+                    element: guarded(
+                      ["PaymentSheet.Create"],
+                      lazyPage(billing, "CreatePaymentSheetPage"),
                     ),
                   },
                   {
@@ -162,6 +185,10 @@ export const routes: RouteObject[] = [
                   ["Audit.Read", "Audit.ReadAll"],
                   lazyPage(audit, "AuditTimelinePage"),
                 ),
+              },
+              {
+                path: "audit/search",
+                element: guarded(["Audit.ReadAll"], lazyPage(audit, "AuditSearchPage")),
               },
               {
                 path: "admin",

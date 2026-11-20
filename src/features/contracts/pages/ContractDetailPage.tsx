@@ -20,6 +20,7 @@ import { usePermission } from "@/features/auth";
 import { HistoryTimeline, WorkflowProgressCard } from "@/features/workflow";
 import { DateText, DateTimeText } from "@/shared/components/data/DateText";
 import { MoneyText } from "@/shared/components/data/MoneyText";
+import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { ReasonModal } from "@/shared/components/feedback/ReasonModal";
 import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
 import { DocumentLayout } from "@/shared/components/document/DocumentLayout";
@@ -55,7 +56,6 @@ import {
 import { contractKeys } from "../hooks/queryKeys";
 import { toTimeline } from "../lib/history";
 import { paymentMethodLabel } from "../lib/labels";
-import { isReady, readinessItems } from "../lib/readiness";
 
 export function ContractDetailPage() {
   const { id } = useParams();
@@ -66,7 +66,7 @@ export function ContractDetailPage() {
       <LoadErrorResult error={query.error} backTo="/contracts" backLabel="Về danh sách hợp đồng" />
     );
   }
-  return <ContractDetail contract={query.data} />;
+  return <ContractDetail key={query.data.id} contract={query.data} />;
 }
 
 function ContractDetail({ contract }: { contract: ContractResponse }) {
@@ -90,6 +90,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
   const customer = useCustomerOption(contract.customerId, needsCustomerStatus && canReadCustomer);
   const customerStatus = contract.customerStatus ?? customer.data?.status;
 
+  const [uploading, setUploading] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [titleOpen, setTitleOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(contract.title);
@@ -107,40 +108,13 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
   };
 
   const doSubmit = () => {
-    const readiness = readinessItems({
-      customerActive: customerStatus ? customerStatus === "ACTIVE" : undefined,
-      datesValid: contract.effectiveFrom <= contract.effectiveTo,
-      serviceCount: contract.services.length,
-      attachmentCount: contract.attachments.length,
-      serviceTerms: contract.serviceTerms,
-    });
-    const missing = readiness.filter((item) => item.ok === false);
-    if (missing.length > 0 || !isReady(readiness.filter((item) => item.key !== "customer"))) {
-      modal.warning({
-        title: "Not ready to submit for approval",
-        content: (
-          <ul style={{ paddingInlineStart: 20, margin: 0 }}>
-            {readiness
-              .filter((item) => item.ok !== true)
-              .map((item) => (
-                <li key={item.key}>{item.label}</li>
-              ))}
-          </ul>
-        ),
-        okText: can("UPDATE") ? "Sửa hợp đồng" : "Đóng",
-        onOk: () => {
-          if (can("UPDATE")) navigate(`/contracts/${contract.id}/edit`);
-        },
-      });
-      return;
-    }
     modal.confirm({
       title: `Submit ${contract.number} for approval?`,
       content: "Hợp đồng sẽ chuyển tới người duyệt bước đầu. Trong lúc duyệt không sửa được.",
       okText: "Gửi duyệt",
       cancelText: "Đóng",
       onOk: async () => {
-        submit.resetKey();
+        submit.reset();
         try {
           const response = await submit.mutateAsync(contract.id);
           const holder = response.workflow.currentStep?.assignees
@@ -167,7 +141,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
       okText: "Nhân bản",
       cancelText: "Đóng",
       onOk: async () => {
-        clone.resetKey();
+        clone.reset();
         try {
           const copy = await clone.mutateAsync(contract.id);
           message.success(`Created ${copy.number}`);
@@ -211,7 +185,13 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
   } else {
     if (can("SUBMIT")) {
       primary.push(
-        <Button key="submit" type="primary" onClick={doSubmit} loading={submit.isPending}>
+        <Button
+          key="submit"
+          type="primary"
+          onClick={doSubmit}
+          loading={submit.isPending}
+          disabled={uploading}
+        >
           Gửi duyệt
         </Button>,
       );
@@ -293,10 +273,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
         actions={
           <>
             {primary}
-            <PdfPreviewButton
-              load={() => fetchContractPdf(contract.id)}
-              draft={!["APPROVED", "ACTIVE", "EXPIRED"].includes(contract.status)}
-            />
+            <PdfPreviewButton load={() => fetchContractPdf(contract.id)} />
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
                 <Button icon={<MoreOutlined />} aria-label="Thêm thao tác">
@@ -396,12 +373,15 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                   key: "addenda",
                   label: `Phụ lục (${addenda.data?.length ?? 0})`,
                   children: (
-                    <AddendaTab
-                      addenda={addenda.data ?? []}
-                      loading={addenda.isLoading}
-                      currency={contract.value.currency}
-                      onCreate={can("CREATE_ADDENDUM") ? () => openAddendum() : undefined}
-                    />
+                    <>
+                      {addenda.isError && <ProblemAlert error={addenda.error} />}
+                      <AddendaTab
+                        addenda={addenda.data ?? []}
+                        loading={addenda.isLoading}
+                        currency={contract.value.currency}
+                        onCreate={can("CREATE_ADDENDUM") ? () => openAddendum() : undefined}
+                      />
+                    </>
                   ),
                 },
                 {
@@ -424,7 +404,8 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                       entityType="CONTRACT"
                       entityId={contract.id}
                       attachments={contract.attachments}
-                      canUpload={can("UPLOAD_ATTACHMENT")}
+                      canUpload={can("UPLOAD_ATTACHMENT") && !submit.isPending}
+                      onBusyChange={setUploading}
                       onUploaded={() => invalidate(contract.id)}
                     />
                   ),
@@ -432,7 +413,11 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                 {
                   key: "history",
                   label: "Lịch sử",
-                  children: <HistoryTimeline entries={toTimeline(historyItems)} />,
+                  children: history.isError ? (
+                    <ProblemAlert error={history.error} />
+                  ) : (
+                    <HistoryTimeline entries={toTimeline(historyItems)} />
+                  ),
                 },
               ]}
             />
@@ -457,12 +442,12 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
         title={`Cancel contract ${contract.number}`}
         danger
         okText="Hủy hợp đồng"
-        minLength={contract.status === "ACTIVE" ? 10 : 1}
+        minLength={["APPROVED", "ACTIVE"].includes(contract.status) ? 10 : 1}
         loading={cancel.isPending}
-        description="Addenda under review or approved but not yet applied will be cancelled too. This cannot be undone."
+        description="Phụ lục đã duyệt đến hạn phải được áp dụng xong trước khi hủy. Các phụ lục tương lai hoặc chưa duyệt sẽ bị hủy cùng hợp đồng; lịch sử và bản chính được giữ nguyên."
         onCancel={() => setCancelOpen(false)}
         onSubmit={async (reason) => {
-          cancel.resetKey();
+          cancel.reset();
           try {
             await cancel.mutateAsync({ id: contract.id, reason });
             message.success("Contract cancelled");

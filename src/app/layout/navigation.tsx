@@ -56,7 +56,7 @@ export const NAVIGATION: NavGroup[] = [
         path: "/contracts",
         label: "Hợp đồng",
         icon: <FileTextOutlined />,
-        anyOf: ["Contract.Read"],
+        anyOf: ["Contract.Create"],
       },
       { path: "/pricing", label: "Bảng giá", icon: <DollarOutlined />, anyOf: ["PriceList.Read"] },
       {
@@ -65,7 +65,9 @@ export const NAVIGATION: NavGroup[] = [
         icon: <AppstoreOutlined />,
         anyOf: ["PriceList.Read", "ServiceCatalog.Manage"],
       },
+      { path: "/volume/contracts", label: "Hợp đồng khai thác", icon: <FileTextOutlined />, anyOf: ["Volume.Read"] },
       { path: "/volume", label: "Sản lượng", icon: <BarChartOutlined />, anyOf: ["Volume.Read"] },
+      { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.ReadAll"] },
       {
         path: "/billing",
         label: "Thanh toán",

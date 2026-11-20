@@ -1,1 +1,1 @@
-export { NotificationBell } from "@/features/notifications";
+export { Notifications as NotificationBell } from "@/features/notifications";

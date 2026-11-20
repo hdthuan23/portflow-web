@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { App } from "antd";
 
 import { usePermission } from "@/features/auth";
-import { ReasonModal } from "@/shared/components/feedback/ReasonModal";
+import { CustomerReasonModal } from "./CustomerReasonModal";
 import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
 
 import type { Customer } from "../api/customers";
@@ -34,9 +34,9 @@ export function CustomerStatusModal({ customer, action, onClose }: Props) {
       : "";
 
   return (
-    <ReasonModal
+    <CustomerReasonModal
       open={action !== null}
-      title={suspending ? "Suspend customer" : "Reactivate customer"}
+      title={suspending ? "Tạm ngưng khách hàng" : "Kích hoạt lại khách hàng"}
       okText={suspending ? "Tạm ngưng" : "Kích hoạt lại"}
       danger={suspending}
       minLength={suspending ? MIN_SUSPEND_REASON : 1}
@@ -64,8 +64,8 @@ export function CustomerStatusModal({ customer, action, onClose }: Props) {
       }
       placeholder={
         suspending
-          ? "e.g. Overdue debt for 90 days, pending reconciliation"
-          : "e.g. Debt reconciliation completed"
+          ? "Ví dụ: Công nợ quá hạn 90 ngày, đang chờ đối soát"
+          : "Ví dụ: Đã hoàn tất đối soát công nợ"
       }
       onCancel={onClose}
       onSubmit={(reason) =>
@@ -73,12 +73,14 @@ export function CustomerStatusModal({ customer, action, onClose }: Props) {
           { id: customer.id, action: action!, reason },
           {
             onSuccess: () => {
-              message.success(suspending ? "Customer suspended." : "Customer reactivated.");
+              message.success(
+                suspending ? "Đã tạm ngưng khách hàng." : "Đã kích hoạt lại khách hàng.",
+              );
               onClose();
             },
             onError: (error) => {
               if (errorCodeOf(error) === "CUS_INVALID_STATE") {
-                message.warning("The customer status has just changed – data reloaded.");
+                message.warning("Trạng thái khách hàng vừa thay đổi. Đã tải lại dữ liệu.");
                 onClose();
               } else {
                 message.error(errorMessage(error));

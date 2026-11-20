@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { workflowKeys } from "@/features/workflow";
-import { useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
+import { useDocumentMutation } from "./useDocumentMutation";
 
 import {
   cancelAddendum,
@@ -39,6 +39,8 @@ export function useInvalidateAddendum() {
     void queryClient.invalidateQueries({ queryKey: contractKeys.addenda(contractId) });
 
     void queryClient.invalidateQueries({ queryKey: contractKeys.detail(contractId) });
+    void queryClient.invalidateQueries({ queryKey: contractKeys.termsOf(contractId) });
+    void queryClient.invalidateQueries({ queryKey: contractKeys.lists });
     void queryClient.invalidateQueries({ queryKey: workflowKeys.ofDocument("ADDENDUM", id) });
     void queryClient.invalidateQueries({ queryKey: workflowKeys.inbox });
     void queryClient.invalidateQueries({ queryKey: workflowKeys.counters });
@@ -46,24 +48,24 @@ export function useInvalidateAddendum() {
 }
 
 export function useCreateAddendum() {
-  return useIdempotentMutation((input: { contractId: string; body: AddendumRequest }, key) =>
+  return useDocumentMutation((input: { contractId: string; body: AddendumRequest }, key) =>
     createAddendum(input.contractId, input.body, key),
   );
 }
 
 export function useUpdateAddendum() {
   return useMutation({
-    mutationFn: (input: { id: string; version: number; body: AddendumRequest }) =>
+    mutationFn: (input: { id: string; version: number | null; body: AddendumRequest }) =>
       updateAddendum(input.id, input.version, input.body),
   });
 }
 
 export function useSubmitAddendum() {
-  return useIdempotentMutation((id: string, key) => submitAddendum(id, key));
+  return useDocumentMutation((id: string, key) => submitAddendum(id, key));
 }
 
 export function useCancelAddendum() {
-  return useIdempotentMutation((input: { id: string; reason: string }, key) =>
+  return useDocumentMutation((input: { id: string; reason: string }, key) =>
     cancelAddendum(input.id, input.reason, key),
   );
 }

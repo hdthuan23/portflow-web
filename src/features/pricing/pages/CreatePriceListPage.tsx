@@ -18,6 +18,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useServiceGroups, useServices } from "@/features/catalog/hooks/useCatalog";
+import { useSession } from "@/features/auth";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { PageHeader } from "@/shared/components/page/PageHeader";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
@@ -55,6 +56,7 @@ interface HeaderValues {
 const SCOPE_ORDER: PriceScope[] = ["CONTRACT", "CUSTOMER", "SERVICE_GROUP", "GLOBAL"];
 
 export function CreatePriceListPage() {
+  const { hasPermission } = useSession();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -73,6 +75,8 @@ export function CreatePriceListPage() {
 
   const initialScope = (params.get("scope") as PriceScope | null) ?? "CUSTOMER";
   const scope = (Form.useWatch("scope", form) ?? initialScope) as PriceScope;
+  const standardDenied =
+    (scope === "GLOBAL" || scope === "SERVICE_GROUP") && !hasPermission("Pricing.ManageStandard");
   const customerId = Form.useWatch("customerId", form);
   const contractId = Form.useWatch("contractId", form);
   const serviceType = Form.useWatch("serviceType", form);
@@ -137,6 +141,10 @@ export function CreatePriceListPage() {
   };
 
   const save = async (andSubmit: boolean) => {
+    if (standardDenied) {
+      message.error("Anh/chị chưa có quyền quản lý bảng giá chuẩn.");
+      return;
+    }
     setError(null);
     setProblems([]);
     setErrorCodes([]);
@@ -261,7 +269,13 @@ export function CreatePriceListPage() {
         <Card title="① Áp dụng cho" size="small" style={{ marginBottom: 16 }}>
           <Form.Item name="scope" label="Phạm vi" rules={[{ required: true }]}>
             <Radio.Group
-              options={SCOPE_ORDER.map((value) => ({ value, label: SCOPE_META[value].label }))}
+              options={SCOPE_ORDER.map((value) => ({
+                value,
+                label: SCOPE_META[value].label,
+                disabled:
+                  (value === "GLOBAL" || value === "SERVICE_GROUP") &&
+                  !hasPermission("Pricing.ManageStandard"),
+              }))}
               onChange={() => form.setFieldsValue({ customerId: null, contractId: null })}
             />
           </Form.Item>
@@ -432,6 +446,7 @@ export function CreatePriceListPage() {
             <Button onClick={() => navigate("/pricing")}>Hủy</Button>
             <Button
               loading={create.isPending && !submit.isPending}
+              disabled={standardDenied}
               onClick={() => void save(false)}
             >
               Lưu nháp
@@ -440,7 +455,7 @@ export function CreatePriceListPage() {
               type="primary"
               loading={create.isPending || submit.isPending}
               onClick={() => void save(true)}
-              disabled={overlapping.length > 0}
+              disabled={overlapping.length > 0 || standardDenied}
             >
               Lưu &amp; gửi duyệt
             </Button>
