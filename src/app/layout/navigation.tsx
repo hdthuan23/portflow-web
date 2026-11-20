@@ -57,7 +57,7 @@ export const NAVIGATION: NavGroup[] = [
         path: "/contracts",
         label: "Hợp đồng",
         icon: <FileTextOutlined />,
-        anyOf: ["Contract.Create"],
+        anyOf: ["Contract.Read"],
       },
       { path: "/pricing", label: "Bảng giá", icon: <DollarOutlined />, anyOf: ["PriceList.Read"] },
       {

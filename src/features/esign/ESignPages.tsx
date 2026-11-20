@@ -121,7 +121,7 @@ export function SigningPanel({
   const send = useIdempotentMutation(
     (_: void, key) =>
       http.post(
-        `/v1/${documentType === "CONTRACT" ? "contracts" : "payment-sheets"}/${documentId}/send-esign`,
+        `/v1/payment-sheets/${documentId}/send-esign`,
         null,
         idempotencyHeader(key),
       ),
@@ -158,13 +158,21 @@ export function SigningPanel({
         title="Ký điện tử giả lập"
         description="Theo dõi phiên ký, tải tài liệu và xem lịch sử xử lý. Bản ký simulator phục vụ kiểm thử, không phải chữ ký số pháp lý."
       />
+      {documentType === "CONTRACT" && (
+        <Alert
+          type="info"
+          showIcon
+          title="Hợp đồng được gửi ký tự động sau khi duyệt"
+          description="Nếu chưa có phiên ký, hãy làm mới và kiểm tra tiến trình xử lý. Phiên cần xử lý có thể được quản trị thử lại tại màn Xử lý phiên ký."
+        />
+      )}
       <Flex justify="space-between" gap={12} wrap>
         <Typography.Text strong>Phiên ký của hồ sơ</Typography.Text>
         <Space>
           <Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>
             Làm mới
           </Button>
-          {canSend && (
+          {canSend && documentType === "PAYMENT_SHEET" && (
             <Button
               type="primary"
               icon={<FileProtectOutlined aria-hidden />}
@@ -387,7 +395,6 @@ export function ESignPage() {
     enabled: !!id && !isPayment && canRead,
     refetchInterval: 5000,
   });
-  const selected = detail.data;
   return (
     <Space orientation="vertical" size={20} style={{ width: "100%" }}>
       <div>
@@ -438,12 +445,6 @@ export function ESignPage() {
           <SigningPanel
             key={id}
             documentId={id}
-            canSend={
-              hasPermission("Contract.Submit") &&
-              selected?.status === "APPROVED" &&
-              selected.requiresESign &&
-              selected.signingState !== "SIGNED"
-            }
           />
         </>
       ) : (

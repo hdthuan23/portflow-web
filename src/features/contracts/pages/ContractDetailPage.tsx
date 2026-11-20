@@ -74,6 +74,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const canReadCustomer = usePermission("Customer.Read");
+  const canReadSigning = usePermission("ESign.Read");
   const history = useContractHistory(contract.id);
   const addenda = useAddenda(contract.id);
   const services = useServices();
@@ -330,6 +331,13 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                         {contract.requiresESign ? (
                           <>
                             Cần ký <SigningTag state={contract.signingState} />
+                            {canReadSigning && contract.approvedAt && (
+                              <div>
+                                <Link to={`/esign?documentType=CONTRACT&documentId=${contract.id}`}>
+                                  Theo dõi ký điện tử
+                                </Link>
+                              </div>
+                            )}
                           </>
                         ) : (
                           "Không cần ký"

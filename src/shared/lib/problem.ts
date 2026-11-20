@@ -169,5 +169,5 @@ export function errorMessage(error: unknown): string {
     (axios.isAxiosError(error) && !error.response
       ? "Không kết nối được máy chủ PortFlow."
       : "Đã xảy ra lỗi.");
-  return text;
+  return problem?.correlationId ? `${text} (Mã tra cứu: ${problem.correlationId})` : text;
 }

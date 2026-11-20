@@ -25,7 +25,9 @@ beforeEach(() => {
 it("chặn gửi thêm khi đã có phiên đang ký và ẩn hủy nếu thiếu quyền", async () => {
   renderWithProviders(<SigningPanel documentId="contract-1" canSend />);
   await screen.findByText("Người ký · signer@example.test");
-  expect(screen.getByRole("button", { name: "Gửi ký" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Gửi ký" })).not.toBeInTheDocument();
+  expect(screen.getByText("Hợp đồng được gửi ký tự động sau khi duyệt")).toBeInTheDocument();
+  expect(api.post).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Hủy ký" })).not.toBeInTheDocument();
 });
 it("hủy cần lý do và gửi khóa idempotency", async () => {
@@ -53,4 +55,13 @@ it("hiển thị tệp ký chỉ khi có bản đã ký", async () => {
   renderWithProviders(<SigningPanel documentId="contract-1" />);
   expect(await screen.findByRole("button", { name: "Tải PDF đã ký" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Hủy ký" })).not.toBeInTheDocument();
+});
+
+it("hợp đồng chưa có phiên chờ gửi tự động, không gọi endpoint gửi ký thủ công", async () => {
+  api.get.mockResolvedValue({ data: { items: [], total: 0 } });
+  renderWithProviders(<SigningPanel documentId="contract-1" canSend />);
+  await screen.findByText("Hồ sơ chưa có phiên ký");
+  expect(screen.queryByRole("button", { name: "Gửi ký" })).not.toBeInTheDocument();
+  expect(screen.getByText("Hợp đồng được gửi ký tự động sau khi duyệt")).toBeInTheDocument();
+  expect(api.post).not.toHaveBeenCalled();
 });

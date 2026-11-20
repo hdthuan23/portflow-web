@@ -327,3 +327,16 @@ it("shows persisted addendum attachments on a fresh page load", async () => {
   await userEvent.click(await screen.findByRole("tab", { name: "Tệp đính kèm" }));
   expect(await screen.findByText("saved-agreement.pdf")).toBeInTheDocument();
 });
+
+it("hợp đồng đã duyệt cần ký liên kết sang đúng màn theo dõi phiên ký", async () => {
+  api.fetchContract.mockResolvedValue(contractFixture({
+    status: "APPROVED", requiresESign: true, signingState: "PENDING",
+    approvedAt: "2026-11-20T01:00:00Z", allowedActions: [],
+  }));
+  renderWithProviders(<ContractDetailPage />, {
+    me: meFixture({ permissions: ["Contract.Read", "ESign.Read"] }),
+    route: `/contracts/${CONTRACT_ID}`, path: "/contracts/:id",
+  });
+  expect(await screen.findByRole("link", { name: "Theo dõi ký điện tử" }))
+    .toHaveAttribute("href", `/esign?documentType=CONTRACT&documentId=${CONTRACT_ID}`);
+});
