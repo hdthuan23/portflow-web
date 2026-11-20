@@ -73,11 +73,11 @@ export interface CustomerContractRow {
     status: string;
     effectiveFrom: string;
     effectiveTo: string;
-    value: number;
-    currency: string;
+    value: number | null;
+    currency: string | null;
   };
-  revision: number;
-  updatedAt: string;
+  revision?: number;
+  updatedAt?: string;
   workflow: {
     order: number | null;
     name: string | null;
@@ -155,25 +155,60 @@ export function checkTaxCode(taxCode: string): Promise<{ taxCode: string; exists
     .then((res) => res.data);
 }
 
-export function fetchCustomerContracts(
+// Customer-related reads belong to the C# Customer endpoints.
+interface CustomerContractDto {
+  id: string;
+  number: string;
+  title: string;
+  status: string;
+  effectiveFrom: string;
+  effectiveTo: string;
+}
+
+type CustomerPriceListDto = Omit<CustomerPriceListRow, "listVersion"> & { version: number };
+
+function contractRow(contract: CustomerContractDto): CustomerContractRow {
+  return { contract: { ...contract, value: null, currency: null }, workflow: null };
+}
+
+export async function fetchCustomerContracts(
   customerId: string,
   params: { status?: string; page?: number; size?: number } = {},
 ): Promise<PageResponse<CustomerContractRow>> {
-  return http
-    .get<PageResponse<CustomerContractRow>>("/v1/contracts", {
-      params: { customerId, page: 0, size: 10, ...params },
-    })
-    .then((res) => res.data);
+  // The suspend dialog needs complete status counts, independently of the preview page.
+  if (params.status) {
+    const { data } = await http.get<CustomerOverviewDto>(`/v1/customers/${customerId}/overview`);
+    if (!data.contracts) throw new Error("Không tải được thống kê hợp đồng");
+    return {
+      items: data.contracts.items
+        .filter((item) => item.status === params.status)
+        .slice(0, params.size ?? 10)
+        .map(contractRow),
+      total: data.contracts.byStatus[params.status] ?? 0,
+      page: 0,
+      size: params.size ?? 10,
+    };
+  }
+  const { data } = await http.get<PageResponse<CustomerContractDto>>(
+    `/v1/customers/${customerId}/contracts`,
+    {
+      params: { page: params.page ?? 0, size: params.size ?? 10 },
+    },
+  );
+  return { ...data, items: data.items.map(contractRow) };
 }
 
-export function fetchCustomerPriceLists(
+export async function fetchCustomerPriceLists(
   customerId: string,
+  page = 0,
 ): Promise<PageResponse<CustomerPriceListRow>> {
-  return http
-    .get<PageResponse<CustomerPriceListDto>>(`/v1/customers/${customerId}/price-lists`, {
-      params: { page: 0, size: 50 },
-    })
-    .then(({ data }) => ({ ...data, items: data.items.map(priceListView) }));
+  const { data } = await http.get<PageResponse<CustomerPriceListDto>>(
+    `/v1/customers/${customerId}/price-lists`,
+    {
+      params: { page, size: 10 },
+    },
+  );
+  return { ...data, items: data.items.map((item) => ({ ...item, listVersion: item.version })) };
 }
 
 export interface OverviewWarning {
@@ -192,8 +227,8 @@ export interface OverviewContract {
   status: string;
   effectiveFrom: string;
   effectiveTo: string | null;
-  value?: number | null;
-  currency?: string;
+  value: number | null;
+  currency: string | null;
 }
 
 export interface OverviewPriceList {
@@ -204,6 +239,37 @@ export interface OverviewPriceList {
   status: string;
   validFrom: string;
   validTo: string | null;
+}
+
+export interface CustomerPaymentSheet {
+  id: string;
+  number: string;
+  status: string;
+  total: number;
+  currency: string;
+}
+
+export interface CustomerPaymentsOverview {
+  total: number;
+  outstandingTotal: { amount: number; currency: string } | null;
+  latest: CustomerPaymentSheet[];
+}
+
+export type CustomerSection = "contracts" | "priceLists" | "paymentSheets";
+export interface RelatedIssue {
+  section: CustomerSection;
+  reason: "FORBIDDEN" | "TIMEOUT" | "UNAVAILABLE" | "NOT_FOUND";
+}
+
+export function fetchCustomerPaymentSheets(
+  customerId: string,
+  page = 0,
+): Promise<PageResponse<CustomerPaymentSheet>> {
+  return http
+    .get<PageResponse<CustomerPaymentSheet>>(`/v1/customers/${customerId}/payment-sheets`, {
+      params: { page, size: 10 },
+    })
+    .then((res) => res.data);
 }
 
 export interface CustomerOverview {
@@ -222,39 +288,76 @@ export interface CustomerOverview {
       items: OverviewContract[];
     } | null;
     priceLists?: { effective: OverviewPriceList[] } | null;
+    paymentSheets: CustomerPaymentsOverview | null;
   };
   warnings: OverviewWarning[];
-  unavailable: string[];
+  issues: RelatedIssue[];
+  unavailable?: string[];
 }
 
-export function fetchCustomerOverview(id: string): Promise<CustomerOverview> {
-  return http.get<CustomerOverviewDto>(`/v1/customers/${id}/overview`).then(({ data }) => ({
+interface CustomerOverviewDto {
+  customer: CustomerOverview["customer"];
+  contracts: {
+    total: number;
+    byStatus: Record<string, number>;
+    items: CustomerContractDto[];
+    expiringSoon: CustomerContractDto[];
+  } | null;
+  priceLists: { effective: CustomerPriceListDto[] } | null;
+  paymentSheets: CustomerPaymentsOverview | null;
+  warnings: string[];
+  alerts?: OverviewWarning[];
+}
+
+export async function fetchCustomerOverview(id: string): Promise<CustomerOverview> {
+  const { data } = await http.get<CustomerOverviewDto>(`/v1/customers/${id}/overview`);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(
+    new Date(),
+  );
+  const issues: RelatedIssue[] = (["contracts", "priceLists", "paymentSheets"] as const)
+    .filter((section) => data[section] == null)
+    .map((section) => {
+      const warning = data.warnings.find((value) => value.startsWith(section + ": "));
+      const reason = warning?.slice(section.length + 2);
+      return {
+        section,
+        reason: reason === "FORBIDDEN" || reason === "TIMEOUT" ? reason : "UNAVAILABLE",
+      };
+    });
+  return {
     customer: data.customer,
     sections: {
-      contracts: data.contracts,
-      priceLists: data.priceLists && { effective: data.priceLists.effective.map(priceListView) },
+      contracts: data.contracts
+        ? {
+            ...data.contracts,
+            items: data.contracts.items.map((item) => ({ ...item, value: null, currency: null })),
+          }
+        : null,
+      priceLists: data.priceLists
+        ? {
+            effective: data.priceLists.effective.map((item) => ({
+              ...item,
+              listVersion: item.version,
+            })),
+          }
+        : null,
+      paymentSheets: data.paymentSheets ?? null,
     },
-    warnings: data.alerts,
+    warnings:
+      data.alerts ??
+      (data.contracts?.expiringSoon ?? []).map((item) => ({
+        code: "CONTRACT_EXPIRING",
+        documentType: "CONTRACT",
+        documentId: item.id,
+        reference: item.number,
+        dueDate: item.effectiveTo,
+        daysLeft: Math.round((Date.parse(item.effectiveTo) - Date.parse(today)) / 86_400_000),
+      })),
+    issues,
     unavailable: ["contracts", "priceLists", "paymentSheets"].filter((section) =>
       data.warnings.some(
         (warning) => warning === `${section}: UNAVAILABLE` || warning === `${section}: TIMEOUT`,
       ),
     ),
-  }));
-}
-
-// Transport DTOs follow F02. The UI keeps a separate view model; warning text is never parsed for IDs.
-interface CustomerPriceListDto extends Omit<CustomerPriceListRow, "listVersion"> {
-  version: number;
-}
-const priceListView = ({ version, ...item }: CustomerPriceListDto): CustomerPriceListRow => ({
-  ...item,
-  listVersion: version,
-});
-interface CustomerOverviewDto {
-  customer: CustomerOverview["customer"];
-  contracts: NonNullable<CustomerOverview["sections"]["contracts"]> | null;
-  priceLists: { effective: CustomerPriceListDto[] } | null;
-  warnings: string[];
-  alerts: OverviewWarning[];
+  };
 }

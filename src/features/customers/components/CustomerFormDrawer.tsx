@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "../customers.css";
 import {
   App,
   Button,
@@ -8,7 +9,7 @@ import {
   Flex,
   Form,
   Input,
-  Radio,
+  Checkbox,
   Row,
   Space,
   Typography,
@@ -36,7 +37,7 @@ interface FormValues {
   taxCode?: string;
   address?: string;
   representative?: { fullName?: string; position?: string };
-  contacts: Omit<Contact, "primary">[];
+  contacts: Contact[];
 
   primaryIndex?: number;
 }
@@ -76,7 +77,7 @@ function DuplicateHint({ taxCode }: { taxCode: string }) {
 
 function initialValues(customer: Customer | undefined): Partial<FormValues> {
   if (!customer) return { contacts: [] };
-  const primaryIndex = customer.contacts.findIndex((contact) => contact.primary);
+
   return {
     name: customer.name,
     address: customer.address ?? undefined,
@@ -84,13 +85,7 @@ function initialValues(customer: Customer | undefined): Partial<FormValues> {
       fullName: customer.representative?.fullName ?? undefined,
       position: customer.representative?.position ?? undefined,
     },
-    contacts: customer.contacts.map(({ name, email, phone, role }) => ({
-      name,
-      email,
-      phone,
-      role,
-    })),
-    primaryIndex: primaryIndex >= 0 ? primaryIndex : undefined,
+    contacts: customer.contacts.map((contact) => ({ ...contact })),
   };
 }
 
@@ -111,7 +106,6 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
   const taxCodeCheck = useTaxCodeCheck(editing ? undefined : checkedTaxCode);
   const rawTaxCode = Form.useWatch("taxCode", form);
   const contacts = Form.useWatch("contacts", form) ?? [];
-  const primaryIndex = Form.useWatch("primaryIndex", form) as number | undefined;
 
   const close = () => {
     if (form.isFieldsTouched()) {
@@ -163,10 +157,7 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
     setServerError(undefined);
     const parsed = customerSchema.safeParse({
       ...values,
-      contacts: (values.contacts ?? []).map((contact, index) => ({
-        ...contact,
-        primary: index === values.primaryIndex,
-      })),
+      contacts: values.contacts ?? [],
     });
     if (!parsed.success) {
       form.setFields(
@@ -203,7 +194,7 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
         { id: customer.id, version: customer.version, payload },
         {
           onSuccess: () => {
-            message.success("Customer updated.");
+            message.success("Đã cập nhật thông tin khách hàng.");
             onClose();
           },
           onError: handleError,
@@ -214,7 +205,7 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
         { ...payload, taxCode: normalizeTaxCode(values.taxCode) },
         {
           onSuccess: (created) => {
-            message.success(`Added ${created.code}`);
+            message.success(`Đã thêm khách hàng ${created.code}`);
             onClose();
             navigate(`/customers/${created.id}`);
           },
@@ -265,7 +256,8 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
     <Drawer
       open={open}
       title={editing ? `Sửa khách hàng ${customer.code}` : "Thêm khách hàng"}
-      size={560}
+      size={600}
+      rootClassName="cus-drawer cus-form"
       onClose={close}
       destroyOnHidden
       footer={
@@ -277,6 +269,13 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
         </Flex>
       }
     >
+      <div className="cus-form-intro">
+        <strong>{editing ? "Cập nhật hồ sơ doanh nghiệp" : "Bắt đầu một kết nối mới"}</strong>
+        <p>
+          Thông tin chính xác giúp việc quản lý hợp đồng và giao dịch thuận tiện hơn. Các trường có
+          dấu * là bắt buộc.
+        </p>
+      </div>
       {serverError !== undefined && (
         <ProblemAlert error={serverError} style={{ marginBottom: 16 }} />
       )}
@@ -288,6 +287,7 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
       <Form<FormValues>
         form={form}
         layout="vertical"
+        scrollToFirstError
         onFinish={submit}
         initialValues={initialValues(customer)}
       >
@@ -295,8 +295,8 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
           name="name"
           label="Tên khách hàng"
           rules={[
-            { required: true, whitespace: true, message: "Enter a customer name" },
-            { max: 255, message: "Maximum 255 characters" },
+            { required: true, whitespace: true, message: "Vui lòng nhập tên khách hàng" },
+            { max: 500, message: "Tối đa 500 ký tự" },
           ]}
         >
           <Input autoFocus placeholder="Công ty TNHH Vận tải Biển Xanh" />
@@ -308,14 +308,14 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
             extra={taxCodeExtra}
             validateTrigger="onBlur"
             rules={[
-              { required: true, message: "Enter a tax code" },
+              { required: true, message: "Vui lòng nhập mã số thuế" },
               {
                 validator: (_rule, value: string | undefined) =>
                   !value || isValidTaxCode(value)
                     ? Promise.resolve()
                     : Promise.reject(
                         new Error(
-                          "The tax code must be 10 digits, or 13 digits in the format 0101234567-001",
+                          "Mã số thuế gồm 10 chữ số hoặc 13 chữ số theo dạng 0101234567-001",
                         ),
                       ),
               },
@@ -327,7 +327,7 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
         <Form.Item
           name="address"
           label="Địa chỉ"
-          rules={[{ max: 500, message: "Maximum 500 characters" }]}
+          rules={[{ max: 2000, message: "Tối đa 2000 ký tự" }]}
         >
           <Input />
         </Form.Item>
@@ -336,12 +336,12 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
           Người đại diện
         </Divider>
         <Row gutter={12}>
-          <Col span={14}>
+          <Col xs={24} sm={14}>
             <Form.Item name={["representative", "fullName"]} label="Họ tên">
               <Input />
             </Form.Item>
           </Col>
-          <Col span={10}>
+          <Col xs={24} sm={10}>
             <Form.Item name={["representative", "position"]} label="Chức vụ">
               <Input />
             </Form.Item>
@@ -359,10 +359,16 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
                   Liên hệ
                   <Button
                     size="small"
+                    disabled={fields.length >= 100}
                     icon={<PlusOutlined />}
                     onClick={() => {
-                      add({ name: "", email: null, phone: null, role: null });
-                      if (fields.length === 0) form.setFieldValue("primaryIndex", 0);
+                      add({
+                        name: "",
+                        email: null,
+                        phone: null,
+                        role: null,
+                        primary: fields.length === 0,
+                      });
                     }}
                   >
                     Thêm
@@ -372,48 +378,47 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
               {fields.map((field, index) => (
                 <div key={field.key} className="pf-contact-row" data-testid={`contact-${index}`}>
                   <Flex gap={8} align="flex-start" wrap={false}>
-                    <Radio
-                      checked={primaryIndex === index}
-                      onChange={() => form.setFieldValue("primaryIndex", index)}
-                      aria-label={`Liên hệ chính ${index + 1}`}
+                    <Form.Item
+                      name={[field.name, "primary"]}
+                      valuePropName="checked"
                       style={{ marginTop: 6 }}
                     >
-                      Chính
-                    </Radio>
+                      <Checkbox aria-label={`Liên hệ chính ${index + 1}`}>Chính</Checkbox>
+                    </Form.Item>
                     <Row gutter={8} style={{ flex: 1 }}>
-                      <Col span={12}>
+                      <Col xs={24} sm={12}>
                         <Form.Item
                           name={[field.name, "name"]}
-                          rules={[
-                            { required: true, whitespace: true, message: "Enter a contact name" },
-                          ]}
+                          rules={[{ max: 200, message: "Tối đa 200 ký tự" }]}
                         >
                           <Input placeholder="Họ tên" aria-label={`Tên liên hệ ${index + 1}`} />
                         </Form.Item>
                       </Col>
-                      <Col span={12}>
+                      <Col xs={24} sm={12}>
                         <Form.Item name={[field.name, "role"]}>
                           <Input placeholder="Vai trò (Kế toán…)" />
                         </Form.Item>
                       </Col>
-                      <Col span={12}>
+                      <Col xs={24} sm={12}>
                         <Form.Item
                           name={[field.name, "email"]}
-                          rules={[{ type: "email", message: "Invalid email" }]}
+                          rules={[{ type: "email", message: "Email không hợp lệ" }]}
                         >
                           <Input placeholder="Email" aria-label={`Email liên hệ ${index + 1}`} />
                         </Form.Item>
                       </Col>
-                      <Col span={12}>
+                      <Col xs={24} sm={12}>
                         <Form.Item
                           name={[field.name, "phone"]}
                           rules={[
                             {
-                              validator: (_, value: string | undefined) =>
-                                !value || isValidPhone(value.trim())
+                              validator: (_rule, value: string | undefined) =>
+                                isValidPhone(value)
                                   ? Promise.resolve()
                                   : Promise.reject(
-                                      new Error("Phone number must contain 7–15 digits"),
+                                      new Error(
+                                        "Số điện thoại phải có 7–15 chữ số và đúng định dạng",
+                                      ),
                                     ),
                             },
                           ]}
@@ -429,11 +434,9 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
                       icon={<DeleteOutlined />}
                       onClick={() => {
                         remove(field.name);
-                        const remaining = fields.length - 1;
-                        if (remaining === 0) form.setFieldValue("primaryIndex", undefined);
-                        else if (primaryIndex === index) form.setFieldValue("primaryIndex", 0);
-                        else if (primaryIndex !== undefined && primaryIndex > index)
-                          form.setFieldValue("primaryIndex", primaryIndex - 1);
+                        const remaining = form.getFieldValue("contacts") ?? [];
+                        if (remaining.length && !remaining.some((c: Contact) => c.primary))
+                          form.setFieldValue(["contacts", 0, "primary"], true);
                       }}
                     />
                   </Flex>
@@ -448,11 +451,13 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
                 }}
               </Form.Item>
               {fields.length === 0 && (
-                <Typography.Text type="secondary">Chưa có liên hệ.</Typography.Text>
+                <Typography.Text type="secondary">
+                  Chưa có người liên hệ. Bấm Thêm để bổ sung đầu mối làm việc.
+                </Typography.Text>
               )}
               {contacts.length > 0 && (
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Chọn đúng một liên hệ chính.
+                  Chọn ít nhất một liên hệ chính.
                 </Typography.Text>
               )}
             </>

@@ -1,4 +1,16 @@
-import { Alert, Card, Col, Empty, List, Row, Skeleton, Statistic, Tag, Typography } from "antd";
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  List,
+  Row,
+  Skeleton,
+  Statistic,
+  Tag,
+  Typography,
+} from "antd";
 import { Link } from "react-router-dom";
 
 import { DateRangeText } from "@/shared/components/data/DateText";
@@ -11,11 +23,8 @@ import type { OverviewWarning } from "../api/customers";
 import { useCustomerOverview } from "../hooks/useCustomers";
 import { warningText } from "../lib/overviewWarnings";
 
-const SECTION_LABELS: Record<string, string> = {
-  contracts: "Hợp đồng",
-  priceLists: "Bảng giá",
-  paymentSheets: "Thanh toán",
-};
+import { CustomerPaymentStatus } from "./CustomerPaymentStatus";
+import { CustomerRelatedState } from "./CustomerRelatedState";
 
 const KPI_STATUSES = ["ACTIVE", "UNDER_REVIEW", "DRAFT", "EXPIRED"];
 
@@ -29,21 +38,35 @@ export function CustomerOverviewTab({ customerId }: { customerId: string }) {
   const query = useCustomerOverview(customerId);
   if (query.isLoading) return <Skeleton active paragraph={{ rows: 6 }} />;
   if (query.isError || !query.data)
-    return <Typography.Text type="danger">{errorMessage(query.error)}</Typography.Text>;
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Không tải được tổng quan"
+        description={errorMessage(query.error)}
+        action={
+          <Button loading={query.isFetching} onClick={() => void query.refetch()}>
+            Thử lại
+          </Button>
+        }
+      />
+    );
 
-  const { sections, warnings, unavailable } = query.data;
+  const { sections, warnings, issues } = query.data;
   const contracts = sections.contracts;
   const priceLists = sections.priceLists;
+  const payments = sections.paymentSheets;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {unavailable.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          message={`Tạm thời không tải được: ${unavailable.map((s) => SECTION_LABELS[s] ?? s).join(", ")}`}
+    <div className="cus-overview" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {issues.map((issue) => (
+        <CustomerRelatedState
+          key={issue.section}
+          {...issue}
+          retry={() => void query.refetch()}
+          loading={query.isFetching}
         />
-      )}
+      ))}
 
       {warnings.length > 0 && (
         <Card size="small" title={`Cần chú ý (${warnings.length})`}>
@@ -111,7 +134,7 @@ export function CustomerOverviewTab({ customerId }: { customerId: string }) {
                               <MoneyText
                                 short
                                 value={contract.value}
-                                currency={contract.currency ?? "VND"}
+                                currency={contract.currency}
                               />
                             </>
                           )}
@@ -134,7 +157,7 @@ export function CustomerOverviewTab({ customerId }: { customerId: string }) {
                   emptyText: (
                     <Empty
                       image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description="Không có bảng giá riêng – áp dụng bảng giá chung."
+                      description="Chưa có bảng giá riêng đang hiệu lực."
                     />
                   ),
                 }}
@@ -159,13 +182,53 @@ export function CustomerOverviewTab({ customerId }: { customerId: string }) {
             </Card>
           </Col>
         )}
-        <Col xs={24}>
-          <Card size="small" title="Công nợ & thanh toán">
-            <Typography.Text type="secondary">
-              Sẽ hiển thị khi phân hệ bảng kê thanh toán (F07) được triển khai.
-            </Typography.Text>
-          </Card>
-        </Col>
+        {payments && (
+          <Col xs={24}>
+            <Card size="small" title="Bảng thanh toán gần đây">
+              <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+                <Col xs={24} md={8}>
+                  <Statistic title="Tổng bảng thanh toán" value={payments.total} />
+                </Col>
+                <Col xs={24} md={16}>
+                  <Typography.Text type="secondary">Giá trị chưa thanh toán</Typography.Text>
+                  <div>
+                    {payments.outstandingTotal ? (
+                      <MoneyText
+                        strong
+                        value={payments.outstandingTotal.amount}
+                        currency={payments.outstandingTotal.currency}
+                      />
+                    ) : (
+                      <Typography.Text>
+                        Không có tổng tiền chung; xem giá trị và loại tiền trên từng bảng.
+                      </Typography.Text>
+                    )}
+                  </div>
+                </Col>
+              </Row>
+              <List
+                size="small"
+                dataSource={payments.latest}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description="Chưa có bảng thanh toán."
+                    />
+                  ),
+                }}
+                renderItem={(sheet) => (
+                  <List.Item extra={<CustomerPaymentStatus status={sheet.status} />}>
+                    <List.Item.Meta
+                      title={sheet.number}
+                      description={<MoneyText value={sheet.total} currency={sheet.currency} />}
+                    />
+                  </List.Item>
+                )}
+              />
+            </Card>
+          </Col>
+        )}
       </Row>
     </div>
   );

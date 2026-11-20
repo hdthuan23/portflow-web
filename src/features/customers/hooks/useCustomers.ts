@@ -9,6 +9,7 @@ import {
   fetchCustomerContracts,
   fetchCustomerOverview,
   fetchCustomerPriceLists,
+  fetchCustomerPaymentSheets,
   fetchCustomers,
   reactivateCustomer,
   suspendCustomer,
@@ -60,19 +61,29 @@ export function useCustomerContracts(
   customerId: string | undefined,
   enabled: boolean,
   status?: string,
+  page = 0,
 ) {
   return useQuery({
-    queryKey: customerKeys.contracts(customerId ?? "", status),
-    queryFn: () => fetchCustomerContracts(customerId!, status ? { status, size: 1 } : {}),
+    queryKey: [...customerKeys.contracts(customerId ?? "", status), page],
+    queryFn: () =>
+      fetchCustomerContracts(customerId!, status ? { status, size: 1 } : { page, size: 10 }),
     enabled: enabled && !!customerId,
   });
 }
 
-export function useCustomerPriceLists(customerId: string | undefined, enabled: boolean) {
+export function useCustomerPriceLists(customerId: string | undefined, enabled: boolean, page = 0) {
   return useQuery({
-    queryKey: customerKeys.priceLists(customerId ?? ""),
-    queryFn: () => fetchCustomerPriceLists(customerId!),
+    queryKey: [...customerKeys.priceLists(customerId ?? ""), page],
+    queryFn: () => fetchCustomerPriceLists(customerId!, page),
     enabled: enabled && !!customerId,
+  });
+}
+
+export function useCustomerPaymentSheets(customerId: string, page = 0) {
+  return useQuery({
+    queryKey: ["customer", customerId, "payment-sheets", page],
+    queryFn: () => fetchCustomerPaymentSheets(customerId, page),
+    retry: false,
   });
 }
 
