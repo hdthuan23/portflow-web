@@ -322,6 +322,9 @@ Thư mục `docs/design/` (tiếng Việt) mô tả thiết kế từng màn hì
 | `07-quan-tri-workflow.md`         | Quản trị định nghĩa workflow                          |
 
 
+## Frontend ESign
+
+Xem [hướng dẫn ESign](docs/f08-esign.md) cho phạm vi thay đổi, cách chạy và backend cần tích hợp.
 ## Frontend Customer
 
 Xem [hướng dẫn Customer](docs/f02-customer.md) cho phạm vi thay đổi, cách chạy và backend cần tích hợp.
