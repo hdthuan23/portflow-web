@@ -510,7 +510,7 @@ export function PaymentSheetSigning({ id }: { id: string }) {
   });
   const action = useIdempotentMutation(
     (input: { action: string; version: number }, key) =>
-      http.post(`/v1/payment-sheets/${id}/${input.action}`, null, {
+      http.post(`/v1/payment-sheets/${id}/${input.action === "publish" ? "issue" : input.action}`, { expectedVersion: input.version }, {
         headers: { ...idempotencyHeader(key).headers, "If-Match": `"${input.version}"` },
       }),
     {
