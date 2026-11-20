@@ -50,6 +50,9 @@ vi.mock("@/features/catalog/api/catalog", async (importOriginal) => ({
 vi.mock("@/features/pricing/api/priceLists", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchPriceList: mocks.fetchPriceList,
+  fetchResolverPriority: vi.fn(() =>
+    Promise.resolve(["CONTRACT", "CUSTOMER", "SERVICE_GROUP", "GLOBAL"]),
+  ),
   fetchPriceLists: vi.fn(() => Promise.resolve({ items: [], total: 0, page: 0, size: 20 })),
   fetchVersions: vi.fn(() => Promise.resolve([])),
   fetchComparison: vi.fn(() =>
@@ -100,6 +103,12 @@ const SALES = meFixture({
   permissions: ["PriceList.Read", "PriceList.Create", "PriceList.Submit"],
 });
 
+const SALES_STD = meFixture({
+  username: "sales01",
+  roles: ["SALES"],
+  permissions: ["PriceList.Read", "PriceList.Create", "PriceList.Submit", "Pricing.ManageStandard"],
+});
+
 function priceList(overrides: Partial<PriceListDetail> = {}): PriceListDetail {
   return {
     id: "p1",
@@ -140,12 +149,20 @@ function priceList(overrides: Partial<PriceListDetail> = {}): PriceListDetail {
 }
 
 describe("CreatePriceListPage", () => {
+  it("disables standard scopes for a creator without ManageStandard", async () => {
+    mocks.checkOverlap.mockResolvedValue({ ok: true, conflicts: [] });
+    renderWithProviders(<CreatePriceListPage />, { route: "/pricing/new", me: SALES });
+    expect(await screen.findByRole("radio", { name: "Toàn hệ thống" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Nhóm DV" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Khách hàng" })).not.toBeDisabled();
+  });
+
   it("warns about overlap in real time and locks UoM to the catalog", async () => {
     mocks.checkOverlap.mockResolvedValue({ ok: false, conflicts: ["BG-2026-900001"] });
     renderWithProviders(<CreatePriceListPage />, {
       route: "/pricing/new?scope=GLOBAL",
       path: "/pricing/new",
-      me: SALES,
+      me: SALES_STD,
     });
 
     expect(await screen.findByTestId("overlap-alert", {}, { timeout: 3000 })).toHaveTextContent(
@@ -214,6 +231,21 @@ describe("PriceListDetailPage", () => {
 });
 
 describe("PriceResolvePage", () => {
+  it("does not resolve periods outside contract validity", async () => {
+    mocks.resolvePrices.mockClear();
+    renderWithProviders(<PriceResolvePage />, {
+      route:
+        "/pricing/resolve?contractId=k1&from=2025-12-01&to=2025-12-31&serviceCode=STO-CONT-DAY&run=1",
+      path: "/pricing/resolve",
+      me: SALES,
+    });
+    expect(
+      await screen.findByText("Kỳ phải nằm trong thời gian hiệu lực hợp đồng"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem đơn giá" })).toBeDisabled();
+    expect(mocks.resolvePrices).not.toHaveBeenCalled();
+  });
+
   it("renders price segments by scope and gaps", async () => {
     mocks.resolvePrices.mockResolvedValue({
       segments: [

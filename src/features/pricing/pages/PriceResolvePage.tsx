@@ -42,7 +42,20 @@ export function PriceResolvePage() {
   const contractCodes = (contract.data?.services ?? []).map((service) => service.serviceCode);
   const codes = chosenCodes.length > 0 ? chosenCodes : contractCodes;
   const tooLong = dayjs(to).diff(dayjs(from), "day") + 1 > MAX_PERIOD_DAYS;
-  const submitted = params.get("run") === "1" && !!contractId && !tooLong;
+  const invalidRange =
+    !dayjs(from).isValid() || !dayjs(to).isValid() || dayjs(to).isBefore(dayjs(from), "day");
+  const outsideContract =
+    !!contract.data &&
+    (dayjs(from).isBefore(contract.data.effectiveFrom, "day") ||
+      dayjs(to).isAfter(contract.data.effectiveTo, "day"));
+  const rangeError = invalidRange
+    ? "Kỳ không hợp lệ"
+    : tooLong
+      ? `Tối đa ${MAX_PERIOD_DAYS} ngày`
+      : outsideContract
+        ? "Kỳ phải nằm trong thời gian hiệu lực hợp đồng"
+        : undefined;
+  const submitted = params.get("run") === "1" && !!contractId && !!contract.data && !rangeError;
   const resolve = useResolve(
     submitted ? { contractId: contractId!, serviceCodes: codes, from, to } : null,
   );
@@ -110,8 +123,8 @@ export function PriceResolvePage() {
             <Form.Item
               label="Kỳ"
               required
-              validateStatus={tooLong ? "error" : undefined}
-              help={tooLong ? `Tối đa ${MAX_PERIOD_DAYS} ngày` : undefined}
+              validateStatus={rangeError ? "error" : undefined}
+              help={rangeError}
             >
               <DatePicker.RangePicker
                 format="DD/MM/YYYY"
@@ -138,7 +151,7 @@ export function PriceResolvePage() {
             <Form.Item style={{ marginInlineStart: "auto" }}>
               <Button
                 type="primary"
-                disabled={!contractId || codes.length === 0 || tooLong}
+                disabled={!contractId || codes.length === 0 || !!rangeError}
                 onClick={() => update({ run: "1" })}
               >
                 Xem đơn giá
@@ -147,6 +160,9 @@ export function PriceResolvePage() {
           </Flex>
         </Form>
       </Card>
+
+      {contract.isError && <ProblemAlert error={contract.error} style={{ marginBottom: 16 }} />}
+      {services.isError && <ProblemAlert error={services.error} style={{ marginBottom: 16 }} />}
 
       {!submitted ? (
         <Card size="small" title="Giá được chọn thế nào?">

@@ -7,6 +7,9 @@ import type { PageResponse } from "@/shared/types/api";
 export type { WorkflowProgress } from "./types";
 
 export type PriceScope = "CONTRACT" | "CUSTOMER" | "SERVICE_GROUP" | "GLOBAL";
+export function fetchResolverPriority(): Promise<PriceScope[]> {
+  return http.get<PriceScope[]>("/v1/price-lists/resolver-priority").then((res) => res.data);
+}
 export type PriceListStatus =
   | "DRAFT"
   | "SUBMITTED"
@@ -125,6 +128,26 @@ export interface OverlapResult {
   conflicts: string[];
 }
 
+export interface PriceAudit {
+  id: string;
+  at: string;
+  actorName: string;
+  action: string;
+  comment: string | null;
+  beforeSnapshot: { status: PriceListStatus } | null;
+  snapshot: {
+    name: string;
+    currency: string;
+    status: PriceListStatus;
+    revision_number: number;
+    lines: { service_code: string; unit_price: number; uom: string; min_qty: number }[];
+  };
+}
+
+export function fetchPriceHistory(id: string): Promise<PriceAudit[]> {
+  return http.get<PriceAudit[]>(`/v1/price-lists/${id}/history`).then((res) => res.data);
+}
+
 export interface SubmitResult {
   id: string;
   status: PriceListStatus;
@@ -154,6 +177,7 @@ export interface Resolution {
 }
 
 export interface PriceListFilter {
+  latestOnly?: boolean;
   scope?: string;
   scopeId?: string;
   serviceType?: string;

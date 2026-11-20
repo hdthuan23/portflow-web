@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, App, Checkbox, DatePicker, Form, Modal, Typography } from "antd";
-import type { Dayjs } from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 import { Link, useNavigate } from "react-router-dom";
 
 import { formatDate } from "@/shared/lib/format";
@@ -92,7 +92,10 @@ export function NewVersionModal({ base, onClose }: Props) {
         >
           <DatePicker
             format="DD/MM/YYYY"
-            disabledDate={(date) => date.isBefore(min, "day")}
+            disabledDate={(date) =>
+              date.isBefore(min, "day") ||
+              (!!base.validTo && date.isAfter(dayjs(base.validTo), "day"))
+            }
             style={{ width: 200 }}
           />
         </Form.Item>
