@@ -5,6 +5,10 @@ import type { InstanceView } from "@/features/workflow";
 import { meFixture } from "@/test/fixtures";
 import { renderWithProviders } from "@/test/render";
 
+import { MyTaskCard } from "../components/MyTaskCard";
+import { MobileActionBar } from "../components/MobileActionBar";
+import { WorkflowProgressCard } from "@/features/workflow/components/WorkflowProgressCard";
+
 import { ReviewPage } from "./ReviewPage";
 
 const api = vi.hoisted(() => ({
@@ -92,7 +96,7 @@ beforeEach(() => {
 });
 
 describe("ReviewPage", () => {
-  it("có nút duyệt khi canAct; từ chối bắt buộc nhận xét rồi mới gọi API", async () => {
+  it("bước Contract trả sửa chỉ có Duyệt và Yêu cầu sửa; gửi REQUEST_REVISION với nhận xét", async () => {
     api.fetchInstancesOfDocument.mockResolvedValue([instance()]);
     api.actOnStep.mockResolvedValue({
       instanceId: "inst-1",
@@ -107,21 +111,22 @@ describe("ReviewPage", () => {
     const task = (await screen.findByText("Việc của bạn")).closest(".ant-card") as HTMLElement;
     expect(within(task).getByRole("button", { name: "Duyệt" })).toBeInTheDocument();
 
-    await user.click(within(task).getByRole("button", { name: "Từ chối" }));
+    expect(within(task).queryByRole("button", { name: "Từ chối" })).not.toBeInTheDocument();
+    await user.click(within(task).getByRole("button", { name: "Yêu cầu sửa" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/trả về/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu sửa" }));
     expect(await within(dialog).findByText("Please enter a comment")).toBeInTheDocument();
     expect(api.actOnStep).not.toHaveBeenCalled();
 
     await user.type(within(dialog).getByRole("textbox"), "Sai giá trị hợp đồng");
-    await user.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+    await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu sửa" }));
     await waitFor(() =>
       expect(api.actOnStep).toHaveBeenCalledWith(
         expect.objectContaining({
           instanceId: "inst-1",
           stepId: "s-1",
-          action: "REJECT",
+          action: "REQUEST_REVISION",
           comment: "Sai giá trị hợp đồng",
           expectedVersion: 4,
         }),
@@ -168,5 +173,39 @@ describe("ReviewPage", () => {
     expect(await screen.findByText("Document needs revision")).toBeInTheDocument();
     expect(screen.getAllByText(/Bổ sung điều khoản phạt/).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Sửa hồ sơ/ })).toBeInTheDocument();
+  });
+});
+
+// Check every action surface, including changed configuration without relying on role or step name.
+describe.each(["desktop", "mobile", "progress"] as const)("Contract actions on %s", (surface) => {
+  it.each([
+    ["CONTRACT", "BACK_TO_SUBMITTER", false],
+    ["CONTRACT", "TERMINATE", true],
+    ["CONTRACT", undefined, true],
+    ["PAYMENT_SHEET", "BACK_TO_SUBMITTER", true],
+  ] as const)("%s policy %s exposes separate rejection: %s", (documentType, policy, reject) => {
+    const model = instance({ documentType });
+    model.steps[0] = { ...model.steps[0], onReject: policy };
+    const onAction = vi.fn();
+    if (surface === "mobile")
+      renderWithProviders(<MobileActionBar instance={model} onAction={onAction} />);
+    else if (surface === "desktop")
+      renderWithProviders(
+        <MyTaskCard
+          instance={model}
+          onBehalfOf={null}
+          openNext={false}
+          onOpenNextChange={vi.fn()}
+          onAction={onAction}
+        />,
+      );
+    else
+      renderWithProviders(
+        <WorkflowProgressCard documentType={documentType} documentId="c-1" instance={model} />,
+      );
+    expect(screen.getByRole("button", { name: "Duyệt" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Yêu cầu sửa|Y\/c sửa/ })).toBeInTheDocument();
+    if (reject) expect(screen.getByRole("button", { name: "Từ chối" })).toBeInTheDocument();
+    else expect(screen.queryByRole("button", { name: "Từ chối" })).not.toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { showSeparateReject } from "../lib/actionVisibility";
 import { useState } from "react";
 import { Alert, Button, Card, Empty, Flex, Skeleton, Space, Typography } from "antd";
 import {
@@ -221,9 +222,11 @@ export function WorkflowProgressCard({
               Duyệt
             </Button>
             <Button onClick={() => setAction("REQUEST_REVISION")}>Yêu cầu sửa</Button>
-            <Button danger onClick={() => setAction("REJECT")}>
-              Từ chối
-            </Button>
+            {showSeparateReject(instance) && (
+              <Button danger onClick={() => setAction("REJECT")}>
+                Từ chối
+              </Button>
+            )}
           </Flex>
           <ApprovalActionModal
             instance={instance}

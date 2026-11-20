@@ -76,11 +76,11 @@ export function ContractStatusBanner({
         title: lastDecision
           ? `Bị từ chối bởi ${lastDecision.actorName ?? "người duyệt"}${lastDecision.stepName ? ` ở bước ${lastDecision.stepName}` : ""}. Hợp đồng đã kết thúc (CTR-04).`
           : "Hợp đồng bị từ chối và đã kết thúc (CTR-04).",
-        description: lastDecision?.comment ? `“${lastDecision.comment}”` : undefined,
-        action: can("CLONE") && onClone && (
-          <Button size="small" onClick={onClone}>
-            Nhân bản thành hợp đồng mới
-          </Button>
+        description: (
+          <>
+            {lastDecision?.comment && <div>“{lastDecision.comment}”</div>}
+            <div>Muốn làm lại, hãy nhân bản thành hợp đồng mới.</div>
+          </>
         ),
       });
       break;

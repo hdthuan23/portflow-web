@@ -1,3 +1,4 @@
+import { showSeparateReject } from "@/features/workflow/lib/actionVisibility";
 import { Alert, Button, Card, Checkbox, Flex, Typography } from "antd";
 
 import type { ApprovalActionType, InstanceView } from "@/features/workflow";
@@ -62,9 +63,11 @@ export function MyTaskCard({
             Duyệt
           </Button>
           <Button onClick={() => onAction("REQUEST_REVISION")}>Yêu cầu sửa</Button>
-          <Button danger onClick={() => onAction("REJECT")}>
-            Từ chối
-          </Button>
+          {showSeparateReject(instance) && (
+            <Button danger onClick={() => onAction("REJECT")}>
+              Từ chối
+            </Button>
+          )}
         </Flex>
       )}
       <Checkbox checked={openNext} onChange={(event) => onOpenNextChange(event.target.checked)}>

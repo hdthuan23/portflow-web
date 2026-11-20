@@ -162,7 +162,7 @@ export function ReviewPage() {
         </Col>
       </Row>
 
-      {canAct && isMobile && <MobileActionBar onAction={setAction} />}
+      {canAct && isMobile && <MobileActionBar instance={instance} onAction={setAction} />}
 
       {canAct && (
         <ApprovalActionModal
