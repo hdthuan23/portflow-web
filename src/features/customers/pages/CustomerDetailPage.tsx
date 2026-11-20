@@ -1,3 +1,4 @@
+import { issueFromError } from "../lib/relatedData";
 import { useState } from "react";
 import {
   Button,
@@ -14,17 +15,28 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { EditOutlined, FileAddOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  ArrowLeftOutlined,
+  BankOutlined,
+  EditOutlined,
+  FileAddOutlined,
+  MoreOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { usePermission, useSession } from "@/features/auth";
 import { DateRangeText, DateTimeText } from "@/shared/components/data/DateText";
 import { MoneyText } from "@/shared/components/data/MoneyText";
-import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
+import { CustomerAvatar, CustomerBadge } from "../components/CustomerVisuals";
+import "../customers.css";
 import { StatusTag } from "@/shared/components/status/StatusTag";
 import { errorCodeOf, errorMessage, statusOf } from "@/shared/lib/problem";
 
 import type { Customer, CustomerContractRow, CustomerPriceListRow } from "../api/customers";
+import { CustomerPaymentSheetsTab } from "../components/CustomerPaymentSheetsTab";
+import { CustomerRelatedState } from "../components/CustomerRelatedState";
+import { CustomerHistoryTab } from "../components/CustomerHistoryTab";
 import { CustomerFormDrawer } from "../components/CustomerFormDrawer";
 import { CustomerOverviewTab } from "../components/CustomerOverviewTab";
 import { CustomerStatusBanner } from "../components/CustomerStatusBanner";
@@ -34,21 +46,36 @@ import { customerActions } from "../permissions";
 
 function ContractsTab({ customer }: { customer: Customer }) {
   const navigate = useNavigate();
-  const query = useCustomerContracts(customer.id, true);
+  const [page, setPage] = useState(1);
+  const query = useCustomerContracts(customer.id, true, undefined, page - 1);
   if (query.isError)
-    return <Typography.Text type="danger">{errorMessage(query.error)}</Typography.Text>;
+    return (
+      <CustomerRelatedState
+        section="contracts"
+        reason={issueFromError(query.error)}
+        retry={() => void query.refetch()}
+        loading={query.isFetching}
+      />
+    );
   return (
     <>
       <Table<CustomerContractRow>
         rowKey={(row) => row.contract.id}
         size="small"
+        scroll={{ x: 560 }}
         loading={query.isLoading}
         dataSource={query.data?.items ?? []}
-        pagination={false}
+        pagination={{
+          current: page,
+          pageSize: 10,
+          total: query.data?.total ?? 0,
+          onChange: setPage,
+          showSizeChanger: false,
+        }}
         rowClassName="pf-clickable-row"
         onRow={(row) => ({ onClick: () => navigate(`/contracts/${row.contract.id}`) })}
         locale={{
-          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No contracts yet." />,
+          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hợp đồng." />,
         }}
         columns={[
           {
@@ -72,7 +99,7 @@ function ContractsTab({ customer }: { customer: Customer }) {
             ),
           },
           {
-            title: "Status",
+            title: "Trạng thái",
             key: "status",
             render: (_, row) => (
               <>
@@ -102,10 +129,18 @@ function ContractsTab({ customer }: { customer: Customer }) {
 
 function PriceListsTab({ customer }: { customer: Customer }) {
   const navigate = useNavigate();
-  const query = useCustomerPriceLists(customer.id, true);
+  const [page, setPage] = useState(1);
+  const query = useCustomerPriceLists(customer.id, true, page - 1);
   const canCreate = usePermission("PriceList.Create");
   if (query.isError)
-    return <Typography.Text type="danger">{errorMessage(query.error)}</Typography.Text>;
+    return (
+      <CustomerRelatedState
+        section="priceLists"
+        reason={issueFromError(query.error)}
+        retry={() => void query.refetch()}
+        loading={query.isFetching}
+      />
+    );
   return (
     <>
       {canCreate && customer.status === "ACTIVE" && (
@@ -120,14 +155,21 @@ function PriceListsTab({ customer }: { customer: Customer }) {
       <Table<CustomerPriceListRow>
         rowKey="id"
         size="small"
+        scroll={{ x: 560 }}
         loading={query.isLoading}
         dataSource={query.data?.items ?? []}
-        pagination={false}
+        pagination={{
+          current: page,
+          pageSize: 10,
+          total: query.data?.total ?? 0,
+          onChange: setPage,
+          showSizeChanger: false,
+        }}
         rowClassName="pf-clickable-row"
         onRow={(row) => ({ onClick: () => navigate(`/pricing/${row.id}`) })}
         locale={{
           emptyText: (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No custom price lists yet." />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có bảng giá riêng." />
           ),
         }}
         columns={[
@@ -137,14 +179,14 @@ function PriceListsTab({ customer }: { customer: Customer }) {
             render: (code: string) => <Typography.Text strong>{code}</Typography.Text>,
           },
           { title: "Nhóm dịch vụ", dataIndex: "serviceType" },
-          { title: "Version", dataIndex: "listVersion", render: (v: number) => `v${v}` },
+          { title: "Phiên bản", dataIndex: "listVersion", render: (v: number) => `v${v}` },
           {
             title: "Hiệu lực",
             key: "range",
             render: (_, row) => <DateRangeText from={row.validFrom} to={row.validTo} />,
           },
           {
-            title: "Status",
+            title: "Trạng thái",
             dataIndex: "status",
             render: (s: string) => <StatusTag kind="PRICE_LIST" status={s} />,
           },
@@ -156,7 +198,7 @@ function PriceListsTab({ customer }: { customer: Customer }) {
 
 function ContactsTab({ customer }: { customer: Customer }) {
   if (customer.contacts.length === 0) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No contacts yet." />;
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có người liên hệ." />;
   }
   return (
     <List
@@ -164,6 +206,7 @@ function ContactsTab({ customer }: { customer: Customer }) {
       renderItem={(contact) => (
         <List.Item>
           <List.Item.Meta
+            avatar={<CustomerAvatar name={contact.name || "LH"} />}
             title={
               <>
                 {contact.name} {contact.primary && <Tag color="blue">Chính</Tag>}
@@ -188,7 +231,7 @@ function ContactsTab({ customer }: { customer: Customer }) {
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { hasPermission } = useSession();
+  const { hasPermission, me } = useSession();
   const navigate = useNavigate();
   const query = useCustomer(id);
   const [editing, setEditing] = useState(false);
@@ -211,7 +254,7 @@ export function CustomerDetailPage() {
           title={
             notFound
               ? "Không tìm thấy khách hàng hoặc bạn không có quyền xem"
-              : "Could not load the customer"
+              : "Không tải được thông tin khách hàng"
           }
           subTitle={notFound ? undefined : errorMessage(query.error)}
           extra={
@@ -225,7 +268,7 @@ export function CustomerDetailPage() {
   }
 
   const customer = query.data;
-  const actions = customerActions(customer, hasPermission);
+  const actions = customerActions(customer, hasPermission, me);
   const canCreateContract = hasPermission("Contract.Create");
   const primary = customer.contacts.find((contact) => contact.primary);
 
@@ -235,6 +278,11 @@ export function CustomerDetailPage() {
   ];
 
   const tabs = [
+    {
+      key: "history",
+      label: "Lịch sử",
+      children: <CustomerHistoryTab key={customer.id} customerId={customer.id} />,
+    },
     {
       key: "overview",
       label: "Tổng quan",
@@ -281,12 +329,27 @@ export function CustomerDetailPage() {
           {
             key: "contracts",
             label: `Hợp đồng${contractsCount.data ? ` (${contractsCount.data.total})` : ""}`,
-            children: <ContractsTab customer={customer} />,
+            children: <ContractsTab key={customer.id} customer={customer} />,
           },
         ]
       : []),
     ...(hasPermission("PriceList.Read")
-      ? [{ key: "price-lists", label: "Bảng giá", children: <PriceListsTab customer={customer} /> }]
+      ? [
+          {
+            key: "price-lists",
+            label: "Bảng giá",
+            children: <PriceListsTab key={customer.id} customer={customer} />,
+          },
+        ]
+      : []),
+    ...(hasPermission("PaymentSheet.Read")
+      ? [
+          {
+            key: "payment-sheets",
+            label: "Bảng thanh toán",
+            children: <CustomerPaymentSheetsTab key={customer.id} customerId={customer.id} />,
+          },
+        ]
       : []),
     {
       key: "contacts",
@@ -296,56 +359,111 @@ export function CustomerDetailPage() {
   ];
 
   return (
-    <>
-      <DocumentHeader
-        backTo={{ path: "/customers", label: "Khách hàng" }}
-        title={customer.name}
-        tags={<StatusTag kind="CUSTOMER" status={customer.status} />}
-        subtitle={`${customer.code} · MST ${customer.taxCode}`}
-        actions={
-          <>
-            {canCreateContract && (
-              <Tooltip
-                title={
-                  customer.status === "SUSPENDED"
-                    ? "Khách hàng đang tạm ngưng – không tạo hợp đồng mới (FR-C03)"
-                    : undefined
-                }
+    <div className="cus-page">
+      <Link className="cus-back" to="/customers">
+        <ArrowLeftOutlined /> Danh sách khách hàng
+      </Link>
+      <header className="cus-hero cus-detail-hero">
+        <div className="cus-detail-heading">
+          <CustomerAvatar name={customer.name} large />
+          <div>
+            <span className="cus-eyebrow">
+              <BankOutlined /> HỒ SƠ KHÁCH HÀNG
+            </span>
+            <h1>{customer.name}</h1>
+            <p>
+              {customer.code} · MST {customer.taxCode}
+              <CustomerBadge status={customer.status} />
+            </p>
+          </div>
+        </div>
+        <div className="cus-detail-actions">
+          {canCreateContract && (
+            <Tooltip
+              title={
+                customer.status === "SUSPENDED"
+                  ? "Khách hàng đang tạm ngưng – không tạo hợp đồng mới"
+                  : undefined
+              }
+            >
+              <Button
+                icon={<FileAddOutlined />}
+                disabled={customer.status !== "ACTIVE"}
+                onClick={() => navigate(`/contracts/new?customerId=${customer.id}`)}
               >
-                <Button
-                  icon={<FileAddOutlined />}
-                  disabled={customer.status !== "ACTIVE"}
-                  onClick={() => navigate(`/contracts/new?customerId=${customer.id}`)}
-                >
-                  Tạo hợp đồng
-                </Button>
-              </Tooltip>
-            )}
-            {actions.update && (
-              <Button icon={<EditOutlined />} onClick={() => setEditing(true)}>
-                Sửa
+                Tạo hợp đồng
               </Button>
-            )}
-            {menuItems.length > 0 && (
-              <Dropdown
-                menu={{
-                  items: menuItems,
-                  onClick: ({ key }) => setStatusAction(key as "suspend" | "reactivate"),
-                }}
-              >
-                <Button icon={<MoreOutlined />} aria-label="Thêm thao tác" />
-              </Dropdown>
-            )}
-          </>
-        }
-      />
-      <CustomerStatusBanner
-        customer={customer}
-        onReactivate={actions.reactivate ? () => setStatusAction("reactivate") : undefined}
-      />
-      <Card>
-        <Tabs items={tabs} />
-      </Card>
+            </Tooltip>
+          )}
+          {actions.update && (
+            <Button type="primary" icon={<EditOutlined />} onClick={() => setEditing(true)}>
+              Chỉnh sửa
+            </Button>
+          )}
+          {menuItems.length > 0 && (
+            <Dropdown
+              menu={{
+                items: menuItems,
+                onClick: ({ key }) => setStatusAction(key as "suspend" | "reactivate"),
+              }}
+            >
+              <Button icon={<MoreOutlined />} aria-label="Thêm thao tác" />
+            </Dropdown>
+          )}
+        </div>
+      </header>
+      <div style={{ marginTop: 20 }}>
+        <CustomerStatusBanner
+          customer={customer}
+          onReactivate={actions.reactivate ? () => setStatusAction("reactivate") : undefined}
+        />
+      </div>
+      <div className="cus-detail-grid">
+        <aside className="cus-profile-aside">
+          <h2>Thông tin doanh nghiệp</h2>
+          <dl className="cus-facts">
+            <div>
+              <dt>Mã khách hàng</dt>
+              <dd>
+                <Typography.Text copyable>{customer.code}</Typography.Text>
+              </dd>
+            </div>
+            <div>
+              <dt>Mã số thuế</dt>
+              <dd>
+                <Typography.Text copyable>{customer.taxCode}</Typography.Text>
+              </dd>
+            </div>
+            <div>
+              <dt>Địa chỉ</dt>
+              <dd>{customer.address || "Chưa cập nhật"}</dd>
+            </div>
+            <div>
+              <dt>Người đại diện</dt>
+              <dd>{customer.representative?.fullName || "Chưa cập nhật"}</dd>
+            </div>
+            <div>
+              <dt>Liên hệ chính</dt>
+              <dd>
+                {primary ? (
+                  <>
+                    {primary.name}
+                    {primary.email && <a href={`mailto:${primary.email}`}>{primary.email}</a>}
+                    {primary.phone && (
+                      <a href={`tel:${primary.phone.replace(/[^\d+]/g, "")}`}>{primary.phone}</a>
+                    )}
+                  </>
+                ) : (
+                  "Chưa có liên hệ"
+                )}
+              </dd>
+            </div>
+          </dl>
+        </aside>
+        <Card className="cus-detail-content">
+          <Tabs defaultActiveKey="overview" items={tabs} />
+        </Card>
+      </div>
 
       <CustomerFormDrawer open={editing} customer={customer} onClose={() => setEditing(false)} />
       <CustomerStatusModal
@@ -353,6 +471,6 @@ export function CustomerDetailPage() {
         action={statusAction}
         onClose={() => setStatusAction(null)}
       />
-    </>
+    </div>
   );
 }

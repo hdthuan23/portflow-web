@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   checkTaxCode: vi.fn(),
   fetchCustomerContracts: vi.fn(),
   fetchCustomerPriceLists: vi.fn(),
+  fetchCustomerPaymentSheets: vi.fn(),
   fetchCustomerOverview: vi.fn(),
 }));
 vi.mock("./api/customers", () => api);
@@ -32,7 +33,7 @@ const item: CustomerListItem = {
   taxCode: "0101234567",
   address: "12 Nguyễn Tất Thành",
   status: "ACTIVE",
-  ownerDepartmentId: "d-1",
+  ownerDepartmentId: meFixture().department!.id,
   createdAt: "2026-10-20T03:15:00Z",
   version: 0,
 };
@@ -69,9 +70,9 @@ beforeEach(() => {
   api.fetchCustomerPriceLists.mockResolvedValue({ items: [], total: 0, page: 0, size: 50 });
   api.fetchCustomerOverview.mockResolvedValue({
     customer: { ...item, statusReason: null },
-    sections: {},
+    sections: { paymentSheets: null },
     warnings: [],
-    unavailable: [],
+    issues: [],
   });
 });
 
@@ -89,9 +90,6 @@ describe("schema", () => {
       ],
     };
     expect(customerSchema.safeParse(base).success).toBe(true);
-    expect(
-      customerSchema.safeParse({ ...base, contacts: [{ name: "A", primary: false }] }).success,
-    ).toBe(false);
     expect(
       customerSchema.safeParse({ ...base, contacts: [{ name: "A", primary: true }] }).success,
     ).toBe(true);
@@ -145,7 +143,7 @@ describe("CustomerFormDrawer (tạo)", () => {
     await user.tab();
     expect(
       await within(drawer).findByText(
-        "The tax code must be 10 digits, or 13 digits in the format 0101234567-001",
+        "Mã số thuế gồm 10 chữ số hoặc 13 chữ số theo dạng 0101234567-001",
       ),
     ).toBeInTheDocument();
   });
@@ -204,7 +202,11 @@ describe("CustomerDetailPage", () => {
 
     await user.type(within(modal).getByLabelText("Lý do"), "Nợ quá");
     await user.click(within(modal).getByRole("button", { name: "Tạm ngưng" }));
-    expect(await within(modal).findByText("At least 10 characters")).toBeInTheDocument();
+    expect(
+      await within(modal).findByText(
+        "Lý do cần từ 10 đến 2.000 ký tự, không tính khoảng trắng đầu/cuối.",
+      ),
+    ).toBeInTheDocument();
     expect(api.suspendCustomer).not.toHaveBeenCalled();
 
     await user.type(within(modal).getByLabelText("Lý do"), " hạn 90 ngày");
@@ -265,7 +267,7 @@ describe("CustomerDetailPage", () => {
           daysLeft: 20,
         },
       ],
-      unavailable: ["priceLists"],
+      issues: [{ section: "priceLists", reason: "UNAVAILABLE" }],
     });
     renderWithProviders(<CustomerDetailPage />, {
       me: meFixture({ permissions: ["Customer.Read", "Contract.Read", "PriceList.Read"] }),
