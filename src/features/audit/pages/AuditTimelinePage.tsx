@@ -359,7 +359,7 @@ function ChangeDiffView({ before, after }: { before: unknown; after: unknown }) 
   );
 }
 
-function VerifyDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function VerifyDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const verify = useVerifyAuditChain();
   const [dates, setDates] = useState<[Dayjs, Dayjs]>([dayjs().subtract(30, "day"), dayjs()]);
   const submit = () => {

@@ -23,6 +23,8 @@ export interface NavItem {
   icon: ReactNode;
 
   anyOf?: string[];
+  noneOfRoles?: string[];
+  roles?: string[];
 
   badge?: "inbox";
 }
@@ -58,6 +60,7 @@ export const NAVIGATION: NavGroup[] = [
         label: "Hợp đồng",
         icon: <FileTextOutlined />,
         anyOf: ["Contract.Read"],
+        noneOfRoles: ["OPERATIONS", "OPERATIONS_LEAD"],
       },
       { path: "/pricing", label: "Bảng giá", icon: <DollarOutlined />, anyOf: ["PriceList.Read"] },
       {
@@ -66,7 +69,13 @@ export const NAVIGATION: NavGroup[] = [
         icon: <AppstoreOutlined />,
         anyOf: ["PriceList.Read", "ServiceCatalog.Manage"],
       },
-      { path: "/volume/contracts", label: "Hợp đồng khai thác", icon: <FileTextOutlined />, anyOf: ["Volume.Read"] },
+      {
+        path: "/volume/contracts",
+        label: "Hợp đồng khai thác",
+        icon: <FileTextOutlined />,
+        anyOf: ["Volume.Read"],
+        roles: ["OPERATIONS", "OPERATIONS_LEAD"],
+      },
       { path: "/volume", label: "Sản lượng", icon: <BarChartOutlined />, anyOf: ["Volume.Read"] },
       { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.ReadAll"] },
       {
@@ -131,11 +140,24 @@ const EXTRA_TITLES: { path: string; label: string; icon: ReactNode }[] = [
 export function visibleNavigation(
   groups: NavGroup[],
   hasPermission: (permission: string) => boolean,
+  user?: { roles?: string[] } | null,
 ): NavGroup[] {
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.anyOf || item.anyOf.some(hasPermission)),
+      items: group.items.filter((item) => {
+        if (
+          item.noneOfRoles &&
+          user?.roles?.some((r) => item.noneOfRoles!.includes(r)) &&
+          !user?.roles?.includes("ADMIN")
+        ) {
+          return false;
+        }
+        if (item.roles && !user?.roles?.some((r) => item.roles!.includes(r))) {
+          return false;
+        }
+        return !item.anyOf || item.anyOf.some(hasPermission);
+      }),
     }))
     .filter((group) => group.items.length > 0);
 }

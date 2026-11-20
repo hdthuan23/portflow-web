@@ -5,10 +5,11 @@ import dayjs from "dayjs";
 import { DateTimeText } from "@/shared/components/data/DateText";
 import { PageHeader } from "@/shared/components/page/PageHeader";
 import { errorMessage } from "@/shared/lib/problem";
+import { useSession } from "@/features/auth";
 
 import { exportAudit, type AuditEntry, type AuditSearchParams } from "../api/audit";
 import { useAuditSearch } from "../hooks/useAudit";
-import { AuditEntryDetails } from "./AuditTimelinePage";
+import { AuditEntryDetails, VerifyDrawer } from "./AuditTimelinePage";
 
 interface SearchForm {
   entityType?: string;
@@ -20,6 +21,9 @@ interface SearchForm {
 }
 
 export function AuditSearchPage() {
+  const session = useSession();
+  const canVerify = session.hasPermission("System.Admin");
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [form] = Form.useForm<SearchForm>();
   const [params, setParams] = useState<AuditSearchParams>({});
   const [selected, setSelected] = useState<AuditEntry>();
@@ -47,7 +51,17 @@ export function AuditSearchPage() {
 
   return (
     <>
-      <PageHeader title="Tra cứu audit" subtitle="Lọc theo entity, actor, action, correlation và thời gian." />
+      <PageHeader
+        title="Tra cứu audit"
+        subtitle="Lọc theo entity, actor, action, correlation và thời gian."
+        extra={
+          canVerify && (
+            <Button onClick={() => setVerifyOpen(true)}>
+              Xác minh toàn vẹn chuỗi (Admin)
+            </Button>
+          )
+        }
+      />
       <Card style={{ marginBottom: 16 }}>
         <Form
           form={form}
@@ -114,6 +128,7 @@ export function AuditSearchPage() {
       <Drawer open={!!selected} onClose={() => setSelected(undefined)} title={`Chi tiết nhật ký #${selected?.id ?? ""}`} width={680}>
         {selected && <AuditEntryDetails entry={selected} showTechnicalDetails />}
       </Drawer>
+      {canVerify && <VerifyDrawer open={verifyOpen} onClose={() => setVerifyOpen(false)} />}
     </>
   );
 }

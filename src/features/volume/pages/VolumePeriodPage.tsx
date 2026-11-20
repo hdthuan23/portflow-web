@@ -143,11 +143,36 @@ export function parsePdfVolumeText(text: string): ParsedPdfData {
 }
 
 const serviceOptions = [
-  { value: "CONT20_HANDLING", uom: "CONT20" },
-  { value: "CONT40_HANDLING", uom: "CONT40" },
-  { value: "STORAGE_DAY", uom: "CONT_DAY" },
-  { value: "TRUCK-TRIP", uom: "TRIP" },
-  { value: "REEFER_PLUGIN", uom: "DAY" },
+  {
+    value: "CONT20_HANDLING",
+    uom: "CONT20",
+    name: "Bốc xếp cont 20ft",
+    hint: "Đơn vị: Chiếc container 20ft",
+  },
+  {
+    value: "CONT40_HANDLING",
+    uom: "CONT40",
+    name: "Bốc xếp cont 40ft",
+    hint: "Đơn vị: Chiếc container 40ft",
+  },
+  {
+    value: "STORAGE_DAY",
+    uom: "CONT_DAY",
+    name: "Lưu bãi container",
+    hint: "Đơn vị: Cont x Ngày lưu bãi",
+  },
+  {
+    value: "TRUCK-TRIP",
+    uom: "TRIP",
+    name: "Vận chuyển nội bộ",
+    hint: "Đơn vị: Chuyến xe trung chuyển",
+  },
+  {
+    value: "REEFER_PLUGIN",
+    uom: "DAY",
+    name: "Cắm điện cont lạnh",
+    hint: "Đơn vị: Ngày cắm điện bảo quản",
+  },
 ];
 
 export function VolumePeriodPage() {
@@ -511,6 +536,8 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const acquireHold = useAcquireVolumeHold(periodId);
   const releaseHold = useReleaseVolumeHold(periodId);
   const [recordForm] = Form.useForm<RecordForm>();
+  const selectedServiceCode = Form.useWatch("serviceCode", recordForm);
+  const currentService = serviceOptions.find((item) => item.value === selectedServiceCode);
   const [holdForm] = Form.useForm<{ sheetId: string }>();
   const [reasonOpen, setReasonOpen] = useState(false);
 
@@ -693,9 +720,14 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 columns={[
                   { title: "Dịch vụ", dataIndex: "serviceCode" },
                   { title: "Ngày", dataIndex: "occurredOn" },
-                  { title: "SL", dataIndex: "quantity" },
+                  { title: "SL", dataIndex: "quantity", render: (val: number | string) => Number(val) },
                   { title: "UOM", dataIndex: "uom" },
-                  { title: "Nguồn", dataIndex: "source" },
+                  {
+                    title: "Nguồn",
+                    dataIndex: "source",
+                    render: (source: string) =>
+                      source === "API" ? <Tag color="blue">Hệ thống (API)</Tag> : <Tag>Thủ công</Tag>,
+                  },
                   {
                     title: "Trạng thái",
                     dataIndex: "status",
@@ -754,8 +786,12 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 <Form.Item name="serviceCode" label="Mã dịch vụ" rules={[{ required: true, message: "Chọn mã dịch vụ" }]}>
                   <Select
                     showSearch
-                    options={serviceOptions.map((option) => ({ value: option.value, label: `${option.value} (${option.uom})` }))}
-                    placeholder="Chọn dịch vụ trong catalog"
+                    optionFilterProp="label"
+                    options={serviceOptions.map((option) => ({
+                      value: option.value,
+                      label: `${option.name} (${option.value})`,
+                    }))}
+                    placeholder="Chọn dịch vụ"
                     onChange={(value) => {
                       const option = serviceOptions.find((item) => item.value === value);
                       if (option) recordForm.setFieldValue("uom", option.uom);
@@ -767,8 +803,8 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 <Form.Item
                   name="occurredOn"
                   label="Ngày phát sinh"
+                  tooltip={`Trong kỳ từ ${data.periodFrom} đến ${data.periodTo}`}
                   rules={[{ required: true, message: "Chọn ngày trong kỳ" }]}
-                  extra={`Chỉ chấp nhận từ ${data.periodFrom} đến ${data.periodTo}`}
                 >
                   <DatePicker
                     style={{ width: "100%" }}
@@ -780,8 +816,18 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
-                <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: "number", min: 0.001, message: "Nhập số lượng > 0" }]}>
-                  <InputNumber style={{ width: "100%" }} min={0.001} precision={3} placeholder="Ví dụ: 10" />
+                <Form.Item
+                  name="quantity"
+                  label="Số lượng"
+                  tooltip={currentService?.hint}
+                  rules={[{ required: true, type: "number", min: 1, message: "Nhập số lượng > 0" }]}
+                >
+                  <InputNumber
+                    style={{ width: "100%" }}
+                    min={1}
+                    placeholder="Nhập số lượng"
+                    addonAfter={currentService?.uom}
+                  />
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
@@ -791,12 +837,21 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
               </Col>
               <Col xs={24} md={8}>
                 <Form.Item name="source" label="Nguồn phát sinh">
-                  <Select options={["MANUAL", "API"].map((value) => ({ value, label: value }))} />
+                  <Select
+                    options={[
+                      { value: "MANUAL", label: "Nhập thủ công (MANUAL)" },
+                      { value: "API", label: "Hệ thống tự động (API)" },
+                    ]}
+                  />
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
-                <Form.Item name="reference" label="Số tham chiếu (tùy chọn)">
-                  <Input placeholder="Mã vận đơn / Số cont (nếu có)" />
+                <Form.Item
+                  name="reference"
+                  label="Số tham chiếu (tùy chọn)"
+                  tooltip="Số vận đơn (B/L), số container hoặc mã phiếu EIR ngoài cổng bãi để tiện đối soát"
+                >
+                  <Input placeholder="Ví dụ: EIR-0012, MSKU123456" />
                 </Form.Item>
               </Col>
               <Col xs={24}>

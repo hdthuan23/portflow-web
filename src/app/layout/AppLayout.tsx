@@ -25,7 +25,7 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const counters = useInboxCounters();
-  const groups = visibleNavigation(NAVIGATION, hasPermission);
+  const groups = visibleNavigation(NAVIGATION, hasPermission, me);
   const active = activeNavItem(pathname);
   const menuItems: MenuProps["items"] = groups.map((group) => {
     const items = group.items.map((item) => ({

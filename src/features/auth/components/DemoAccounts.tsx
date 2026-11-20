@@ -8,7 +8,13 @@ const DEMO_ACCOUNTS = [
   {
     username: "ops01",
     fullName: "Lê Văn Cường",
-    roles: ["OPERATIONS", "OPERATIONS_LEAD"],
+    roles: ["OPERATIONS"],
+    department: "KT",
+  },
+  {
+    username: "opslead",
+    fullName: "Trần Đình Trọng",
+    roles: ["OPERATIONS_LEAD"],
     department: "KT",
   },
   { username: "acc01", fullName: "Phạm Thị Dung", roles: ["ACCOUNTANT"], department: "KTOAN" },
