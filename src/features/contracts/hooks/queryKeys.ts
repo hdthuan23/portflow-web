@@ -5,6 +5,7 @@ export const contractKeys = {
   history: (id: string) => ["contract-history", id] as const,
   versions: (id: string) => ["contract-versions", id] as const,
   diff: (id: string, from: number, to: number) => ["contract-diff", id, from, to] as const,
+  termsOf: (id: string) => ["contract-terms", id] as const,
   terms: (id: string, at: string) => ["contract-terms", id, at] as const,
   addenda: (contractId: string) => ["addenda", contractId] as const,
   addendum: (id: string) => ["addendum", id] as const,

@@ -1,7 +1,8 @@
+import { fetchDocumentPdf, type ContractPdf } from "./pdf";
 import { idempotencyHeader, ifMatchHeader } from "@/shared/hooks/useIdempotentMutation";
 import { http } from "@/shared/lib/http";
 
-import type { SubmitResponse } from "./contracts";
+import type { AttachmentRef, SubmitResponse } from "./contracts";
 
 export type AddendumType = "PRICE_CHANGE" | "EXTENSION" | "PAYMENT_TERMS" | "SERVICE_ADDITION";
 
@@ -41,10 +42,11 @@ export interface AddendumResponse {
   submitterId: string | null;
   appliedAt: string | null;
   cancelReason: string | null;
-  version: number;
+  version: number | null;
   createdAt: string;
   updatedAt: string;
 
+  attachments?: AttachmentRef[];
   allowedActions?: AddendumAction[];
 }
 
@@ -76,7 +78,7 @@ export function createAddendum(
 
 export function updateAddendum(
   id: string,
-  version: number,
+  version: number | null,
   body: AddendumRequest,
 ): Promise<AddendumResponse> {
   return http
@@ -96,8 +98,6 @@ export function cancelAddendum(id: string, reason: string, key: string): Promise
     .then((res) => res.data);
 }
 
-export function fetchAddendumPdf(id: string): Promise<Blob> {
-  return http
-    .get<Blob>(`/v1/addenda/${id}/pdf`, { responseType: "blob", timeout: 30_000 })
-    .then((res) => res.data);
+export function fetchAddendumPdf(id: string): Promise<ContractPdf> {
+  return fetchDocumentPdf(`/v1/addenda/${id}/pdf`);
 }

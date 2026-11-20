@@ -14,6 +14,7 @@ import { warningText } from "../lib/overviewWarnings";
 const SECTION_LABELS: Record<string, string> = {
   contracts: "Hợp đồng",
   priceLists: "Bảng giá",
+  paymentSheets: "Thanh toán",
 };
 
 const KPI_STATUSES = ["ACTIVE", "UNDER_REVIEW", "DRAFT", "EXPIRED"];
@@ -110,7 +111,7 @@ export function CustomerOverviewTab({ customerId }: { customerId: string }) {
                               <MoneyText
                                 short
                                 value={contract.value}
-                                currency={contract.currency}
+                                currency={contract.currency ?? "VND"}
                               />
                             </>
                           )}

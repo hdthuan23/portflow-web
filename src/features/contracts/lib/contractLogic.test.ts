@@ -65,9 +65,9 @@ describe("readiness (CTR-02)", () => {
   it("đủ điều kiện khi có điều khoản dịch vụ thay cho tệp", () => {
     expect(isReady(readinessItems(base))).toBe(true);
   });
-  it("thiếu dịch vụ hoặc thiếu cả tệp lẫn điều khoản → chưa sẵn sàng", () => {
+  it("thiếu dịch vụ/KH suspended bị chặn, yêu cầu nội dung chờ server xác định", () => {
     expect(isReady(readinessItems({ ...base, serviceCount: 0 }))).toBe(false);
-    expect(isReady(readinessItems({ ...base, serviceTerms: " " }))).toBe(false);
+    expect(isReady(readinessItems({ ...base, serviceTerms: " " }))).toBe(true);
     expect(isReady(readinessItems({ ...base, customerActive: false }))).toBe(false);
   });
 });

@@ -3,7 +3,8 @@ import { DatePicker, Descriptions, Empty, Flex, Skeleton, Typography } from "ant
 import dayjs from "dayjs";
 import { Link } from "react-router-dom";
 
-import { formatDate } from "@/shared/lib/format";
+import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
+import { formatDate, todayIso } from "@/shared/lib/format";
 import { statusOf } from "@/shared/lib/problem";
 
 import type { ContractResponse } from "../api/contracts";
@@ -19,8 +20,8 @@ export function TermsAtDate({
   contract: ContractResponse;
   initialDate?: string;
 }) {
-  const [at, setAt] = useState(initialDate ?? dayjs().format("YYYY-MM-DD"));
-  const approved = HAS_TERMS.includes(contract.status) && !!contract.approvedAt;
+  const [at, setAt] = useState(initialDate ?? todayIso());
+  const approved = HAS_TERMS.includes(contract.status);
   const terms = useTermsAt(contract.id, at, approved);
 
   return (
@@ -43,14 +44,14 @@ export function TermsAtDate({
       ) : terms.isLoading ? (
         <Skeleton active />
       ) : terms.isError ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={
-            statusOf(terms.error) === 404
-              ? `No terms in effect on ${formatDate(at)} (before the start date).`
-              : "Could not load terms."
-          }
-        />
+        statusOf(terms.error) === 404 ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={`Không có điều khoản có hiệu lực tại ${formatDate(at)}.`}
+          />
+        ) : (
+          <ProblemAlert error={terms.error} />
+        )
       ) : terms.data ? (
         <Descriptions column={1} size="small" bordered>
           <Descriptions.Item label="Nguồn">

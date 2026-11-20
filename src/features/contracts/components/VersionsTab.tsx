@@ -17,6 +17,7 @@ export function VersionsTab({ contractId }: { contractId: string }) {
   const diff = useVersionDiff(contractId, from, to);
 
   if (versions.isLoading) return <Skeleton active />;
+  if (versions.isError) return <Alert type="error" showIcon title={errorMessage(versions.error)} />;
   if (list.length === 0) {
     return (
       <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Not submitted for approval yet." />

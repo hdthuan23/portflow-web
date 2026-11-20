@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { App, Button, List, Typography, Upload } from "antd";
 import {
   ClockCircleOutlined,
@@ -13,17 +14,19 @@ import { errorMessage } from "@/shared/lib/problem";
 import type { AttachmentRef } from "../api/contracts";
 import { fetchDownloadUrl, uploadAttachment } from "../api/lookups";
 
-const MAX_SIZE = 20 * 1024 * 1024;
-const ACCEPT = ".pdf,.docx,.png,.jpg,.jpeg";
+const MAX_SIZE = 25 * 1024 * 1024;
+const ACCEPT = ".pdf,.docx,.xlsx,.png,.jpg,.jpeg";
 
 interface Props {
   entityType: "CONTRACT" | "ADDENDUM";
   entityId: string | undefined;
   attachments: AttachmentRef[];
   canUpload: boolean;
+  disabled?: boolean;
   /** Files picked before the entity exists; uploaded by the owner once it is saved. */
   pendingFiles?: File[];
 
+  onBusyChange?(busy: boolean): void;
   onUploaded?(attachment: AttachmentRef): void;
   onPendingChange?(files: File[]): void;
 }
@@ -38,10 +41,13 @@ export function AttachmentsPanel({
   entityId,
   attachments,
   canUpload,
+  disabled,
   pendingFiles = [],
+  onBusyChange,
   onUploaded,
   onPendingChange,
 }: Props) {
+  const inFlight = useRef(0);
   const { message } = App.useApp();
 
   const download = async (attachment: AttachmentRef) => {
@@ -60,6 +66,7 @@ export function AttachmentsPanel({
       {canUpload && (entityId || queueLocally) && (
         <Upload.Dragger
           accept={ACCEPT}
+          disabled={disabled}
           multiple
           showUploadList={false}
           style={{ marginBottom: 16 }}
@@ -72,13 +79,15 @@ export function AttachmentsPanel({
               ]);
             }
             if (file.size > MAX_SIZE) {
-              message.error(`${file.name}: file exceeds 20 MB.`);
+              message.error(`${file.name}: file exceeds 25 MB.`);
               return Upload.LIST_IGNORE;
             }
             return queueLocally ? Upload.LIST_IGNORE : true;
           }}
           customRequest={async ({ file, onSuccess, onError }) => {
             if (!entityId) return;
+            inFlight.current += 1;
+            onBusyChange?.(true);
             try {
               const result = await uploadAttachment(
                 entityType,
@@ -92,6 +101,9 @@ export function AttachmentsPanel({
             } catch (error) {
               message.error(`${(file as File).name}: ${errorMessage(error)}`);
               onError?.(error as Error);
+            } finally {
+              inFlight.current -= 1;
+              onBusyChange?.(inFlight.current > 0);
             }
           }}
         >
@@ -99,7 +111,7 @@ export function AttachmentsPanel({
             <InboxOutlined />
           </p>
           <p className="ant-upload-text">Kéo thả hoặc bấm để chọn tệp</p>
-          <p className="ant-upload-hint">PDF, DOCX, PNG, JPG – tối đa 20 MB mỗi tệp</p>
+          <p className="ant-upload-hint">PDF, DOCX, XLSX, PNG, JPG – tối đa 25 MB mỗi tệp</p>
         </Upload.Dragger>
       )}
       {canUpload && !entityId && !queueLocally && (

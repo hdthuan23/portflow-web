@@ -4,6 +4,7 @@ import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
 
 import { useSession } from "@/features/auth";
+import { VolumeOperationsDashboard } from "@/features/volume";
 import { useInbox, useInboxCounters, type InboxTab } from "@/features/workflow";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
@@ -38,6 +39,13 @@ function isTab(value: string | undefined): value is InboxTab {
 
 export function InboxPage() {
   const { me, hasPermission } = useSession();
+  const isOperationsUser =
+    me.roles.includes("OPERATIONS") || me.roles.includes("OPERATIONS_LEAD");
+
+  if (isOperationsUser) {
+    return <VolumeOperationsDashboard />;
+  }
+
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
   const canApprove = hasPermission("Workflow.Act");

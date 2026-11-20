@@ -80,7 +80,7 @@ describe("schema", () => {
     expect(normalizeTaxCode("0101 234.567")).toBe("0101234567");
   });
 
-  it("có liên hệ thì phải đúng một liên hệ chính", () => {
+  it("có liên hệ thì phải ít nhất một liên hệ chính", () => {
     const base = {
       name: "X",
       contacts: [
@@ -88,7 +88,10 @@ describe("schema", () => {
         { name: "B", primary: true },
       ],
     };
-    expect(customerSchema.safeParse(base).success).toBe(false);
+    expect(customerSchema.safeParse(base).success).toBe(true);
+    expect(
+      customerSchema.safeParse({ ...base, contacts: [{ name: "A", primary: false }] }).success,
+    ).toBe(false);
     expect(
       customerSchema.safeParse({ ...base, contacts: [{ name: "A", primary: true }] }).success,
     ).toBe(true);

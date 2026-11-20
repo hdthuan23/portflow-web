@@ -1,11 +1,837 @@
-import { PlaceholderPage } from "@/shared/components/page/PlaceholderPage";
+import { useEffect, useState } from "react";
+import {
+  App,
+  Alert,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Descriptions,
+  Divider,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Typography,
+  Upload,
+} from "antd";
+import {
+  ArrowLeftOutlined,
+  DownloadOutlined,
+  FilePdfOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  UploadOutlined,
+} from "@ant-design/icons";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import dayjs, { type Dayjs } from "dayjs";
+
+import { usePermission } from "@/features/auth";
+import { DateTimeText } from "@/shared/components/data/DateText";
+import { PageHeader } from "@/shared/components/page/PageHeader";
+import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
+
+import {
+  useAcquireVolumeHold,
+  useBatchVolumeRecords,
+  useConfirmVolumeRecords,
+  useCreateVolumePeriod,
+  useVolumePeriods,
+  useLockVolumePeriod,
+  useReleaseVolumeHold,
+  useReopenVolumePeriod,
+  useVolumePeriod,
+  useVolumeSummary,
+  useActiveContracts,
+} from "../hooks/useVolume";
+import type { PeriodStatus, RecordRequest } from "../api/volume";
+
+interface PeriodForm {
+  contractId: string;
+  customerId: string;
+  dates: [Dayjs, Dayjs];
+}
+
+interface RecordForm {
+  serviceCode: string;
+  occurredOn: Dayjs;
+  quantity: number;
+  uom: string;
+  source: "MANUAL" | "IMPORT" | "API";
+  reference?: string;
+  note?: string;
+}
+
+const statusLabels = { OPEN: "Đang mở", LOCKED: "Đã khóa", REOPENED: "Đã mở lại" };
+
+const recordStatusConfig: Record<string, { label: string; color: string }> = {
+  PENDING_RECONCILE: { label: "Chờ đối soát", color: "gold" },
+  CONFIRMED: { label: "Đã xác nhận", color: "green" },
+};
+
+export const contractNames: Record<string, string> = {
+  "0192f0c0-0000-7000-8000-000000000101": "HD-2026-900101 – HĐ Khai thác cảng Biển Xanh",
+  "0192f0c0-0000-7000-8000-000000000102": "HD-2026-900102 – HĐ Vận tải & Bốc xếp Sao Mai",
+};
+
+export const customerNames: Record<string, string> = {
+  "0192f0b0-0000-7000-8000-000000000001": "Công ty TNHH Vận tải Biển Xanh",
+  "0192f0b0-0000-7000-8000-000000000002": "Công ty CP Logistics Sao Mai",
+};
+
+export const availableContracts = [
+  {
+    contractId: "0192f0c0-0000-7000-8000-000000000101",
+    contractNumber: "HD-2026-900101",
+    customerId: "0192f0b0-0000-7000-8000-000000000001",
+    label: "HD-2026-900101 – Cty TNHH Vận tải Biển Xanh",
+    defaultDates: [dayjs("2026-12-01"), dayjs("2026-12-31")] as [Dayjs, Dayjs],
+  },
+  {
+    contractId: "0192f0c0-0000-7000-8000-000000000102",
+    contractNumber: "HD-2026-900102",
+    customerId: "0192f0b0-0000-7000-8000-000000000002",
+    label: "HD-2026-900102 – Cty CP Logistics Sao Mai",
+    defaultDates: [dayjs("2026-12-01"), dayjs("2026-12-31")] as [Dayjs, Dayjs],
+  },
+];
+
+export interface ParsedPdfData {
+  title: string;
+  contractNumber?: string;
+  contractId?: string;
+  customerId?: string;
+  dates?: [Dayjs, Dayjs];
+  recordsCount: number;
+}
+
+export function parsePdfVolumeText(text: string): ParsedPdfData {
+  const contractMatch = text.match(/HD-2026-\d+/i) || text.match(/HD[-\s_]\d{4}[-\s_]\d+/i);
+  const contractNumber = contractMatch ? contractMatch[0].replace(/\s/g, "") : undefined;
+
+  const matchedContract = availableContracts.find(
+    (c) =>
+      (contractNumber && (c.contractNumber === contractNumber || c.label.includes(contractNumber))) ||
+      (c.contractId && text.includes(c.contractId))
+  );
+
+  let dates: [Dayjs, Dayjs] | undefined;
+  const isoDates = text.match(/(\d{4}-\d{2}-\d{2})[\s\S]*?(?:den|đến|to|-)\s*(?:ngay\s*)?(\d{4}-\d{2}-\d{2})/i);
+  if (isoDates) {
+    dates = [dayjs(isoDates[1]), dayjs(isoDates[2])];
+  } else if (matchedContract) {
+    dates = matchedContract.defaultDates;
+  }
+
+  const servicesFound = text.match(/CONT20_HANDLING|CONT40_HANDLING|STORAGE_DAY|TRUCK-TRIP|REEFER_PLUGIN/g) || [];
+
+  return {
+    title: text.includes("BIEN BAN") ? "Biên bản nghiệm thu / xác nhận sản lượng" : "Tài liệu sản lượng PDF",
+    contractNumber: contractNumber || matchedContract?.contractNumber,
+    contractId: matchedContract?.contractId,
+    customerId: matchedContract?.customerId,
+    dates,
+    recordsCount: servicesFound.length,
+  };
+}
+
+const serviceOptions = [
+  { value: "CONT20_HANDLING", uom: "CONT20" },
+  { value: "CONT40_HANDLING", uom: "CONT40" },
+  { value: "STORAGE_DAY", uom: "CONT_DAY" },
+  { value: "TRUCK-TRIP", uom: "TRIP" },
+  { value: "REEFER_PLUGIN", uom: "DAY" },
+];
 
 export function VolumePeriodPage() {
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const routeParams = useParams();
+  const id = routeParams.periodId ?? params.get("periodId") ?? undefined;
+  return id ? <VolumePeriodDetail periodId={id} /> : location.pathname.endsWith("/new") ? <CreatePeriod /> : <VolumeWorkspace />;
+}
+
+function VolumeWorkspace() {
+  const [status, setStatus] = useState<"ALL" | PeriodStatus>("ALL");
+  const periods = useVolumePeriods(status === "ALL" ? undefined : { status });
+  const activeContractsQuery = useActiveContracts();
+  const canRecord = usePermission("Volume.Record");
+
+  const contractMap = (activeContractsQuery.data ?? []).reduce<Record<string, string>>((acc, item) => {
+    acc[item.contractId] = item.contractNumber;
+    return acc;
+  }, { ...contractNames });
+
+  const customerMap = (activeContractsQuery.data ?? []).reduce<Record<string, string>>((acc, item) => {
+    acc[item.customerId] = item.customerName;
+    return acc;
+  }, { ...customerNames });
+
   return (
-    <PlaceholderPage
-      title="Sản lượng"
-      subtitle="Ghi nhận và chốt sản lượng theo kỳ."
-      feature="F06"
-    />
+    <>
+      <PageHeader
+        title="Sản lượng"
+        subtitle="Theo dõi và quản lý dữ liệu sản lượng khai thác cảng theo hợp đồng."
+        extra={
+          <Space>
+            {!canRecord && (
+              <Tag color="cyan" style={{ padding: "4px 10px", fontSize: 13 }}>
+                Phòng Kinh doanh (Chế độ: Theo dõi & Chỉ đọc)
+              </Tag>
+            )}
+            {canRecord && (
+              <Link to="/volume/periods/new">
+                <Button type="primary" icon={<PlusOutlined />}>Tạo kỳ</Button>
+              </Link>
+            )}
+          </Space>
+        }
+      />
+      {!canRecord && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Quyền hạn của Nhân viên Kinh doanh"
+          description="Bạn đang xem danh sách kỳ sản lượng của các khách hàng thuộc quản lý của phòng Kinh doanh để theo dõi tiến độ dịch vụ và doanh thu. Quyền sửa đổi, thêm bản ghi và chốt khóa kỳ thuộc trách nhiệm của phòng Khai thác."
+        />
+      )}
+      <Card style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <Typography.Text strong>Lọc trạng thái:</Typography.Text>
+          <Select
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: "ALL", label: "Tất cả" },
+              { value: "OPEN", label: "Đang mở" },
+              { value: "REOPENED", label: "Đã mở lại" },
+              { value: "LOCKED", label: "Đã khóa" },
+            ]}
+            style={{ width: 160 }}
+          />
+          <Button icon={<ReloadOutlined />} onClick={() => void periods.refetch()}>Tải lại</Button>
+        </Space>
+      </Card>
+      <Card title={`Danh sách kỳ (${periods.data?.length ?? 0})`} loading={periods.isLoading}>
+        {periods.isError ? <Alert type="error" showIcon message="Không tải được danh sách kỳ" description={errorMessage(periods.error)} /> : (
+          <Table
+            rowKey="id"
+            dataSource={periods.data ?? []}
+            pagination={{ pageSize: 10 }}
+            locale={{ emptyText: "Chưa có kỳ sản lượng" }}
+            columns={[
+              { title: "Từ ngày", dataIndex: "periodFrom" },
+              { title: "Đến ngày", dataIndex: "periodTo" },
+              {
+                title: "Hợp đồng",
+                dataIndex: "contractId",
+                render: (id: string) => contractMap[id] ?? id,
+                ellipsis: true,
+              },
+              {
+                title: "Khách hàng",
+                dataIndex: "customerId",
+                render: (id: string) => customerMap[id] ?? id,
+                ellipsis: true,
+              },
+              {
+                title: "Trạng thái",
+                render: (_: unknown, row) => (
+                  <Tag color={row.status === "LOCKED" ? "green" : row.status === "REOPENED" ? "orange" : "blue"}>
+                    {statusLabels[row.status]}
+                  </Tag>
+                ),
+              },
+              { title: "Lock seq", dataIndex: "lockSeq" },
+              { title: "", render: (_: unknown, row) => <Link to={`/volume/periods/${row.id}`}><Button type="link">Mở chi tiết</Button></Link> },
+            ]}
+          />
+        )}
+      </Card>
+    </>
+  );
+}
+
+function CreatePeriod() {
+  const { message } = App.useApp();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialContractId = searchParams.get("contractId");
+  const create = useCreateVolumePeriod();
+  const activeContractsQuery = useActiveContracts();
+  const [form] = Form.useForm<PeriodForm>();
+
+  const contractOptions = (activeContractsQuery.data && activeContractsQuery.data.length > 0)
+    ? activeContractsQuery.data.map((c) => ({
+        contractId: c.contractId,
+        contractNumber: c.contractNumber,
+        customerId: c.customerId,
+        label: `${c.contractNumber} – ${c.customerName}`,
+        defaultDates: [dayjs("2026-12-01"), dayjs("2026-12-31")] as [Dayjs, Dayjs],
+      }))
+    : availableContracts;
+
+  useEffect(() => {
+    if (initialContractId && contractOptions.length > 0) {
+      const match = contractOptions.find((c) => c.contractId === initialContractId);
+      if (match) {
+        fillContract(match);
+      }
+    }
+  }, [initialContractId, activeContractsQuery.data]);
+
+  const [extractedInfo, setExtractedInfo] = useState<{
+    title: string;
+    contract: string;
+    dates: string;
+    recordsCount: number;
+  } | null>(null);
+
+  const fillContract = (item: (typeof contractOptions)[0]) => {
+    form.setFieldsValue({
+      contractId: item.contractId,
+      customerId: item.customerId,
+      dates: item.defaultDates,
+    });
+  };
+
+  const applyParsedPdf = (parsed: ParsedPdfData, fileName: string) => {
+    if (parsed.contractId) {
+      form.setFieldsValue({
+        contractId: parsed.contractId,
+        customerId: parsed.customerId,
+        dates: parsed.dates,
+      });
+      setExtractedInfo({
+        title: `${fileName} – ${parsed.title}`,
+        contract: availableContracts.find((c) => c.contractId === parsed.contractId)?.label || parsed.contractId,
+        dates: parsed.dates ? `${parsed.dates[0].format("YYYY-MM-DD")} đến ${parsed.dates[1].format("YYYY-MM-DD")}` : "Tháng 12/2026",
+        recordsCount: parsed.recordsCount,
+      });
+      message.success(`Đã trích xuất thông tin từ PDF "${fileName}" thành công!`);
+    } else {
+      message.warning("Đã đọc file PDF nhưng không tìm thấy số hợp đồng tương thích (ví dụ HD-2026-900101 hoặc HD-2026-900102).");
+    }
+  };
+
+  const handlePdfUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || "");
+      const parsed = parsePdfVolumeText(text);
+      applyParsedPdf(parsed, file.name);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleUseSamplePdf = async () => {
+    try {
+      const res = await fetch("/samples/bien_ban_san_luong_mau.pdf");
+      const blob = await res.blob();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || "");
+        const parsed = parsePdfVolumeText(text);
+        applyParsedPdf(parsed, "bien_ban_san_luong_mau.pdf");
+      };
+      reader.readAsText(blob);
+    } catch (err) {
+      message.error("Không tải được file mẫu: " + String(err));
+    }
+  };
+
+  const submit = async (values: PeriodForm) => {
+    try {
+      const period = await create.mutateAsync({
+        contractId: values.contractId,
+        customerId: values.customerId,
+        periodFrom: values.dates[0].format("YYYY-MM-DD"),
+        periodTo: values.dates[1].format("YYYY-MM-DD"),
+      });
+      message.success("Đã tạo kỳ sản lượng.");
+      navigate(`/volume?periodId=${encodeURIComponent(period.id)}`);
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Sản lượng"
+        subtitle="Tạo kỳ sản lượng và quản lý dữ liệu chốt kỳ."
+        extra={
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/volume")}>
+            Về danh sách sản lượng
+          </Button>
+        }
+      />
+      <Card title="Tạo kỳ sản lượng" style={{ maxWidth: 760 }}>
+        <Card
+          size="small"
+          style={{ marginBottom: 16, backgroundColor: "#fafafa" }}
+          title={
+            <Space>
+              <FilePdfOutlined style={{ color: "#ff4d4f", fontSize: 16 }} />
+              <Typography.Text strong>Nhập thông tin tự động từ file PDF / Biên bản sản lượng</Typography.Text>
+            </Space>
+          }
+          extra={
+            <a href="/samples/bien_ban_san_luong_mau.pdf" download="bien_ban_san_luong_mau.pdf">
+              <Button size="small" icon={<DownloadOutlined />}>Tải file PDF mẫu</Button>
+            </a>
+          }
+        >
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Typography.Text type="secondary">
+              Hệ thống hỗ trợ đọc tự động số hợp đồng, mã khách hàng và khoảng ngày của kỳ sản lượng từ file PDF biên bản nghiệm thu:
+            </Typography.Text>
+            <Space wrap>
+              <Upload
+                accept=".pdf"
+                showUploadList={false}
+                beforeUpload={(file) => {
+                  handlePdfUpload(file);
+                  return false;
+                }}
+              >
+                <Button icon={<UploadOutlined />} type="default">Chọn file PDF từ máy tính</Button>
+              </Upload>
+              <Button
+                type="dashed"
+                icon={<FilePdfOutlined style={{ color: "#ff4d4f" }} />}
+                onClick={() => void handleUseSamplePdf()}
+              >
+                Điền nhanh từ file PDF mẫu (Biên bản Sao Mai)
+              </Button>
+            </Space>
+            {extractedInfo && (
+              <Alert
+                type="success"
+                showIcon
+                message={`Đã đọc thành công thông tin từ PDF: ${extractedInfo.title}`}
+                description={
+                  <Space direction="vertical" style={{ marginTop: 4 }}>
+                    <div>• Hợp đồng trích xuất: <b>{extractedInfo.contract}</b></div>
+                    <div>• Khoảng thời gian kỳ: <b>{extractedInfo.dates}</b></div>
+                    {extractedInfo.recordsCount > 0 && (
+                      <div>• Tìm thấy <b>{extractedInfo.recordsCount} dịch vụ sản lượng</b> trong bảng kê của biên bản PDF.</div>
+                    )}
+                  </Space>
+                }
+              />
+            )}
+          </Space>
+        </Card>
+
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Hoặc chọn nhanh hợp đồng & kỳ chưa tạo"
+          description={
+            <Space direction="vertical" style={{ marginTop: 8 }}>
+              <Typography.Text type="secondary">
+                Lưu ý nghiệp vụ: Mỗi hợp đồng chỉ được có 1 kỳ trong cùng khoảng thời gian (không được chồng lấn). Kỳ tháng 10 và 11 đã có dữ liệu mẫu. Bạn có thể bấm chọn nhanh để tạo kỳ mới cho Tháng 12/2026:
+              </Typography.Text>
+              <Space wrap>
+                {contractOptions.slice(0, 3).map((c) => (
+                  <Button key={c.contractId} size="small" type="dashed" onClick={() => fillContract(c)}>
+                    Điền {c.contractNumber}
+                  </Button>
+                ))}
+              </Space>
+            </Space>
+          }
+        />
+        <Form form={form} layout="vertical" onFinish={submit}>
+          <Form.Item name="contractId" label="Hợp đồng áp dụng" rules={[{ required: true, message: "Chọn hoặc nhập hợp đồng" }]}>
+            <Select
+              placeholder="Chọn hợp đồng trong danh mục"
+              loading={activeContractsQuery.isLoading}
+              options={contractOptions.map((c) => ({
+                value: c.contractId,
+                label: c.label,
+              }))}
+              onChange={(value) => {
+                const found = contractOptions.find((c) => c.contractId === value);
+                if (found) {
+                  form.setFieldsValue({
+                    customerId: found.customerId,
+                    dates: found.defaultDates,
+                  });
+                }
+              }}
+            />
+          </Form.Item>
+          <Form.Item name="customerId" label="Mã khách hàng" rules={[{ required: true, message: "Mã khách hàng" }]}>
+            <Input placeholder="Tự động điền theo hợp đồng đã chọn" readOnly />
+          </Form.Item>
+          <Form.Item
+            name="dates"
+            label="Khoảng thời gian kỳ sản lượng"
+            rules={[{ required: true, message: "Chọn khoảng thời gian" }]}
+            extra="Khoảng thời gian không được trùng lặp với các kỳ đã tạo trước đó của cùng hợp đồng."
+          >
+            <DatePicker.RangePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+          </Form.Item>
+          <Space>
+            <Button type="primary" htmlType="submit" loading={create.isPending}>
+              Tạo kỳ sản lượng
+            </Button>
+            <Button onClick={() => navigate("/volume")}>Hủy / Quay lại</Button>
+          </Space>
+        </Form>
+      </Card>
+    </>
+  );
+}
+
+function VolumePeriodDetail({ periodId }: { periodId: string }) {
+  const navigate = useNavigate();
+  const { message, modal } = App.useApp();
+  const period = useVolumePeriod(periodId);
+  const canRecord = usePermission("Volume.Record");
+  const canLock = usePermission("Volume.Lock");
+  const canReopen = usePermission("Volume.ReopenPeriod");
+  const canHold = usePermission("PaymentSheet.Submit");
+  const batch = useBatchVolumeRecords(periodId);
+  const confirm = useConfirmVolumeRecords(periodId);
+  const summary = useVolumeSummary(periodId);
+  const lock = useLockVolumePeriod(periodId);
+  const reopen = useReopenVolumePeriod(periodId);
+  const acquireHold = useAcquireVolumeHold(periodId);
+  const releaseHold = useReleaseVolumeHold(periodId);
+  const [recordForm] = Form.useForm<RecordForm>();
+  const [holdForm] = Form.useForm<{ sheetId: string }>();
+  const [reasonOpen, setReasonOpen] = useState(false);
+
+  if (period.isLoading) return <Spin />;
+  if (period.isError || !period.data) {
+    return <Card type="inner" title="Không tải được kỳ sản lượng">{errorMessage(period.error)}</Card>;
+  }
+  const data = period.data;
+  const editable = data.status !== "LOCKED";
+  const records = data.records ?? [];
+  const pendingRecords = records.filter((record) => record.status === "PENDING_RECONCILE");
+
+  const confirmPending = async () => {
+    try {
+      const result = await confirm.mutateAsync(pendingRecords.map((record) => record.id));
+      message.success(`Đã xác nhận ${result.confirmed} bản ghi.`);
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const submitRecord = async (values: RecordForm) => {
+    const input: RecordRequest = {
+      serviceCode: values.serviceCode,
+      occurredOn: values.occurredOn.format("YYYY-MM-DD"),
+      quantity: Number(values.quantity),
+      uom: values.uom,
+      source: values.source || "MANUAL",
+      reference: values.reference?.trim() ? values.reference.trim() : undefined,
+      note: values.note?.trim() ? values.note.trim() : undefined,
+      status: "PENDING_RECONCILE",
+    };
+    try {
+      const result = await batch.mutateAsync([input]);
+      message.success(`Đã lưu: thêm ${result.inserted}, cập nhật ${result.updated}.`);
+      recordForm.resetFields();
+      recordForm.setFieldsValue({
+        source: "MANUAL",
+        quantity: 1,
+        occurredOn: dayjs(data.periodFrom),
+      });
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const doLock = () =>
+    modal.confirm({
+      title: "Khóa kỳ sản lượng?",
+      content: "Sau khi khóa, dữ liệu trong kỳ sẽ không thể chỉnh sửa. Backend sẽ kiểm tra các dòng chưa đối soát.",
+      okText: "Khóa kỳ",
+      cancelText: "Hủy",
+      onOk: async () => {
+        try {
+          await lock.mutateAsync();
+          message.success("Đã khóa kỳ sản lượng.");
+        } catch (error) {
+          message.error(errorMessage(error));
+        }
+      },
+    });
+
+  const doReopen = async (reason: string) => {
+    try {
+      await reopen.mutateAsync(reason);
+      setReasonOpen(false);
+      message.success("Đã mở lại kỳ sản lượng.");
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const submitHold = async (values: { sheetId: string }) => {
+    try {
+      await acquireHold.mutateAsync({ sheetId: values.sheetId, expectedLockSeq: data.lockSeq });
+      holdForm.resetFields();
+      message.success("Đã giữ kỳ cho bảng thanh toán.");
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const doRelease = async (sheetId: string) => {
+    try {
+      await releaseHold.mutateAsync(sheetId);
+      message.success("Đã nhả giữ kỳ.");
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Chi tiết kỳ sản lượng"
+        subtitle={`${data.periodFrom} – ${data.periodTo}`}
+        extra={
+          <Space>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/volume")}>
+              Về danh sách sản lượng
+            </Button>
+            {!canRecord && (
+              <Tag color="cyan" style={{ padding: "4px 8px" }}>
+                Kinh doanh (Chỉ đọc)
+              </Tag>
+            )}
+            <Button icon={<ReloadOutlined />} onClick={() => void period.refetch()}>
+              Tải lại
+            </Button>
+            <Link to={`/audit/VOLUME_PERIOD/${encodeURIComponent(data.id)}`}>
+              <Button>Xem audit</Button>
+            </Link>
+            {data.status === "LOCKED" && canReopen && (
+              <Button onClick={() => setReasonOpen(true)} loading={reopen.isPending}>
+                Mở lại kỳ
+              </Button>
+            )}
+            {editable && canRecord && pendingRecords.length > 0 && (
+              <Button onClick={() => void confirmPending()} loading={confirm.isPending}>
+                Xác nhận đối soát ({pendingRecords.length})
+              </Button>
+            )}
+            {editable && canLock && (
+              <Button type="primary" onClick={doLock} loading={lock.isPending}>
+                Khóa kỳ
+              </Button>
+            )}
+          </Space>
+        }
+      />
+      {!canRecord && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Chế độ theo dõi của Nhân viên Kinh doanh"
+          description="Bạn đang theo dõi tiến độ sản lượng của hợp đồng này. Bạn có quyền xem số liệu, xem tổng hợp và vết kiểm toán (Audit), nhưng không thể chỉnh sửa bản ghi hoặc chốt khóa kỳ."
+        />
+      )}
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={9}>
+          <Card title="Thông tin kỳ">
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label="Hợp đồng">{contractNames[data.contractId] ?? data.contractId}</Descriptions.Item>
+              <Descriptions.Item label="Khách hàng">{customerNames[data.customerId] ?? data.customerId}</Descriptions.Item>
+              <Descriptions.Item label="Trạng thái">
+                <Tag color={data.status === "LOCKED" ? "green" : data.status === "REOPENED" ? "orange" : "blue"}>{statusLabels[data.status]}</Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Lock sequence">{data.lockSeq}</Descriptions.Item>
+              <Descriptions.Item label="Pending">
+                {data.pendingCount ?? records.filter((record) => record.status === "PENDING_RECONCILE").length}
+              </Descriptions.Item>
+              {data.lockedAt && <Descriptions.Item label="Khóa lúc"><DateTimeText value={data.lockedAt} /></Descriptions.Item>}
+              {data.lastReopenReason && <Descriptions.Item label="Lý do mở lại">{data.lastReopenReason}</Descriptions.Item>}
+            </Descriptions>
+            {data.holds && data.holds.length > 0 && (
+              <>
+                <Divider />
+                <Typography.Text strong>Billing Hold đang hoạt động</Typography.Text>
+                {data.holds.filter((hold) => !hold.releasedAt).map((hold) => (
+                  <Typography.Paragraph key={hold.sheetId} style={{ marginBottom: 0 }}>
+                    Sheet {hold.sheetId} · lockSeq {hold.lockSeq}
+                    <Button type="link" size="small" loading={releaseHold.isPending} onClick={() => void doRelease(hold.sheetId)}>Nhả giữ</Button>
+                  </Typography.Paragraph>
+                ))}
+              </>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={15}>
+          <Card title="Bản ghi sản lượng">
+            {records.length === 0 ? (
+              <Empty description="Chưa có bản ghi" />
+            ) : (
+              <Table
+                rowKey="id"
+                size="small"
+                dataSource={records}
+                pagination={{ pageSize: 10 }}
+                columns={[
+                  { title: "Dịch vụ", dataIndex: "serviceCode" },
+                  { title: "Ngày", dataIndex: "occurredOn" },
+                  { title: "SL", dataIndex: "quantity" },
+                  { title: "UOM", dataIndex: "uom" },
+                  { title: "Nguồn", dataIndex: "source" },
+                  {
+                    title: "Trạng thái",
+                    dataIndex: "status",
+                    render: (status: string) => {
+                      const cfg = recordStatusConfig[status] ?? { label: status, color: "default" };
+                      return <Tag color={cfg.color}>{cfg.label}</Tag>;
+                    },
+                  },
+                ]}
+              />
+            )}
+          </Card>
+        </Col>
+      </Row>
+      <Card title="Tổng hợp sản lượng" loading={summary.isLoading} style={{ marginTop: 16 }}>
+        {summary.isError && <Alert type="error" showIcon message={errorMessage(summary.error)} />}
+        {!summary.isError && <Table
+          rowKey={(row) => `${row.serviceCode}:${row.uom}`}
+          size="small"
+          pagination={false}
+          dataSource={summary.data?.services ?? []}
+          columns={[
+            { title: "Dịch vụ", dataIndex: "serviceCode" },
+            { title: "UOM", dataIndex: "uom" },
+            { title: "Tổng", dataIndex: "total" },
+          ]}
+        />}
+      </Card>
+      {canHold && (
+        <Card title="Giữ kỳ cho bảng thanh toán (Bộ phận Kế toán / Billing)" style={{ marginTop: 16 }}>
+          <Form form={holdForm} layout="inline" onFinish={submitHold}>
+            <Form.Item name="sheetId" label="Sheet ID" rules={[{ required: true, message: "Nhập mã sheet" }]}>
+              <Input placeholder="UUID bảng thanh toán" style={{ width: 320 }} />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" loading={acquireHold.isPending} disabled={data.status !== "LOCKED"}>
+              Giữ kỳ
+            </Button>
+            {data.status !== "LOCKED" && <Typography.Text type="secondary" style={{ marginLeft: 8 }}>Chỉ giữ được kỳ đã khóa.</Typography.Text>}
+          </Form>
+        </Card>
+      )}
+      {canRecord && editable && (
+        <Card title="Thêm bản ghi sản lượng mới" style={{ marginTop: 16 }}>
+          <Form
+            form={recordForm}
+            layout="vertical"
+            initialValues={{
+              source: "MANUAL",
+              quantity: 1,
+              occurredOn: dayjs(data.periodFrom),
+            }}
+            onFinish={submitRecord}
+          >
+            <Row gutter={12}>
+              <Col xs={24} md={8}>
+                <Form.Item name="serviceCode" label="Mã dịch vụ" rules={[{ required: true, message: "Chọn mã dịch vụ" }]}>
+                  <Select
+                    showSearch
+                    options={serviceOptions.map((option) => ({ value: option.value, label: `${option.value} (${option.uom})` }))}
+                    placeholder="Chọn dịch vụ trong catalog"
+                    onChange={(value) => {
+                      const option = serviceOptions.find((item) => item.value === value);
+                      if (option) recordForm.setFieldValue("uom", option.uom);
+                    }}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  name="occurredOn"
+                  label="Ngày phát sinh"
+                  rules={[{ required: true, message: "Chọn ngày trong kỳ" }]}
+                  extra={`Chỉ chấp nhận từ ${data.periodFrom} đến ${data.periodTo}`}
+                >
+                  <DatePicker
+                    style={{ width: "100%" }}
+                    minDate={dayjs(data.periodFrom)}
+                    maxDate={dayjs(data.periodTo)}
+                    defaultPickerValue={dayjs(data.periodFrom)}
+                    format="YYYY-MM-DD"
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: "number", min: 0.001, message: "Nhập số lượng > 0" }]}>
+                  <InputNumber style={{ width: "100%" }} min={0.001} precision={3} placeholder="Ví dụ: 10" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="uom" label="Đơn vị tính (UOM)" rules={[{ required: true, message: "Chọn dịch vụ để lấy UOM" }]}>
+                  <Input readOnly placeholder="Tự động theo dịch vụ" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="source" label="Nguồn phát sinh">
+                  <Select options={["MANUAL", "API"].map((value) => ({ value, label: value }))} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="reference" label="Số tham chiếu (tùy chọn)">
+                  <Input placeholder="Mã vận đơn / Số cont (nếu có)" />
+                </Form.Item>
+              </Col>
+              <Col xs={24}>
+                <Form.Item name="note" label="Ghi chú nghiệp vụ (tùy chọn)">
+                  <Input.TextArea rows={2} placeholder="Nhập ghi chú hoặc nguyên nhân nếu có" />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={batch.isPending}>
+              Lưu bản ghi
+            </Button>
+          </Form>
+        </Card>
+      )}
+      <Modal
+        open={reasonOpen}
+        title="Lý do mở lại kỳ"
+        okText="Mở lại"
+        cancelText="Hủy"
+        okButtonProps={{ loading: reopen.isPending }}
+        onCancel={() => setReasonOpen(false)}
+        onOk={() => {
+          const reason = (document.querySelector("#volume-reopen-reason") as HTMLTextAreaElement | null)?.value.trim() ?? "";
+          if (reason.length < 10) {
+            message.error("Lý do phải có ít nhất 10 ký tự.");
+            return;
+          }
+          void doReopen(reason);
+        }}
+      >
+        <Input.TextArea id="volume-reopen-reason" rows={4} placeholder="Nhập lý do nghiệp vụ..." />
+        {errorCodeOf(reopen.error) === "VOL_PERIOD_HELD_BY_BILLING" && (
+          <Typography.Text type="danger">Kỳ đang bị Billing Hold nên không thể mở lại.</Typography.Text>
+        )}
+      </Modal>
+    </>
   );
 }
