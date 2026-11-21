@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   App,
   Alert,
@@ -51,6 +51,7 @@ import {
   useVolumeSummary,
   useActiveContracts,
 } from "../hooks/useVolume";
+import { useContract, useServices } from "@/features/contracts/hooks/useContracts";
 import type { PeriodStatus, RecordRequest } from "../api/volume";
 
 interface PeriodForm {
@@ -535,9 +536,29 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const reopen = useReopenVolumePeriod(periodId);
   const acquireHold = useAcquireVolumeHold(periodId);
   const releaseHold = useReleaseVolumeHold(periodId);
+  const contractQuery = useContract(period.data?.contractId);
+  const catalogQuery = useServices();
+
+  const contractServices = useMemo(() => {
+    const services = contractQuery.data?.services;
+    if (services && services.length > 0) {
+      return services.map((s) => {
+        const hardcoded = serviceOptions.find((opt) => opt.value === s.serviceCode);
+        const catalogItem = catalogQuery.data?.find((c) => c.code === s.serviceCode);
+        return {
+          value: s.serviceCode,
+          name: hardcoded?.name || catalogItem?.name || s.serviceCode,
+          uom: hardcoded?.uom || catalogItem?.uom || "ITEM",
+          hint: hardcoded?.hint || (catalogItem ? `Đơn vị: ${catalogItem.uom}` : undefined),
+        };
+      });
+    }
+    return serviceOptions;
+  }, [contractQuery.data?.services, catalogQuery.data]);
+
   const [recordForm] = Form.useForm<RecordForm>();
   const selectedServiceCode = Form.useWatch("serviceCode", recordForm);
-  const currentService = serviceOptions.find((item) => item.value === selectedServiceCode);
+  const currentService = contractServices.find((item) => item.value === selectedServiceCode);
   const [holdForm] = Form.useForm<{ sheetId: string }>();
   const [reasonOpen, setReasonOpen] = useState(false);
 
@@ -786,14 +807,15 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 <Form.Item name="serviceCode" label="Mã dịch vụ" rules={[{ required: true, message: "Chọn mã dịch vụ" }]}>
                   <Select
                     showSearch
+                    loading={contractQuery.isLoading}
                     optionFilterProp="label"
-                    options={serviceOptions.map((option) => ({
+                    options={contractServices.map((option) => ({
                       value: option.value,
                       label: `${option.name} (${option.value})`,
                     }))}
-                    placeholder="Chọn dịch vụ"
+                    placeholder={contractQuery.isLoading ? "Đang tải dịch vụ hợp đồng..." : "Chọn dịch vụ"}
                     onChange={(value) => {
-                      const option = serviceOptions.find((item) => item.value === value);
+                      const option = contractServices.find((item) => item.value === value);
                       if (option) recordForm.setFieldValue("uom", option.uom);
                     }}
                   />
