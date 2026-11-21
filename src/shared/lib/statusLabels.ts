@@ -1,11 +1,23 @@
 export type StatusKind =
-  "CONTRACT" | "ADDENDUM" | "PRICE_LIST" | "WORKFLOW" | "WORKFLOW_DEFINITION" | "CUSTOMER";
+  | "CONTRACT"
+  | "ADDENDUM"
+  | "PRICE_LIST"
+  | "WORKFLOW"
+  | "WORKFLOW_DEFINITION"
+  | "CUSTOMER"
+  | "PAYMENT_SHEET";
 
 export type StatusTone =
   "draft" | "processing" | "warning" | "approved" | "success" | "error" | "ended";
 
 const TONES: Record<string, StatusTone> = {
   DRAFT: "draft",
+  CALCULATED: "draft",
+  RECONCILED: "approved",
+  REVISION: "warning",
+  SIGNING: "processing",
+  SIGNED: "success",
+  ISSUED: "success",
   SUBMITTED: "processing",
   UNDER_REVIEW: "processing",
   RUNNING: "processing",
@@ -24,12 +36,24 @@ const TONES: Record<string, StatusTone> = {
 };
 
 const LABELS: Record<StatusKind, Record<string, string>> = {
+  PAYMENT_SHEET: {
+    CALCULATED: "Đã tính",
+    RECONCILED: "Đã đối soát",
+    SUBMITTED: "Đã gửi duyệt",
+    UNDER_REVIEW: "Đang duyệt",
+    REVISION: "Yêu cầu chỉnh sửa",
+    REJECTED: "Bị từ chối",
+    APPROVED: "Đã duyệt",
+    SIGNING: "Đang ký",
+    SIGNED: "Đã ký",
+    ISSUED: "Đã phát hành",
+  },
   CONTRACT: {
     DRAFT: "Nháp",
     SUBMITTED: "Đã gửi",
     UNDER_REVIEW: "Đang duyệt",
     REVISION_REQUESTED: "Yêu cầu sửa",
-    APPROVED: "Approved",
+    APPROVED: "Đã duyệt",
     ACTIVE: "Đang hiệu lực",
     EXPIRED: "Hết hạn",
     REJECTED: "Bị từ chối",
@@ -40,7 +64,7 @@ const LABELS: Record<StatusKind, Record<string, string>> = {
     SUBMITTED: "Đã gửi",
     UNDER_REVIEW: "Đang duyệt",
     REVISION_REQUESTED: "Yêu cầu sửa",
-    APPROVED: "Approved",
+    APPROVED: "Đã duyệt",
     APPLIED: "Đã áp dụng",
     REJECTED: "Bị từ chối",
     CANCELLED: "Đã hủy",
@@ -58,7 +82,7 @@ const LABELS: Record<StatusKind, Record<string, string>> = {
   WORKFLOW: {
     RUNNING: "Đang chạy",
     REVISION_REQUESTED: "Chờ sửa",
-    APPROVED: "Approved",
+    APPROVED: "Đã duyệt",
     REJECTED: "Bị từ chối",
     CANCELLED: "Đã hủy",
     PENDING: "Đang chờ",

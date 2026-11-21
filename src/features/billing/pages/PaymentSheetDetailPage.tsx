@@ -14,7 +14,6 @@ import {
   Space,
   Spin,
   Table,
-  Tag,
 } from "antd";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSession } from "@/features/auth";
@@ -26,19 +25,8 @@ import { formatDate, formatNumber } from "@/shared/lib/format";
 import { errorMessage } from "@/shared/lib/problem";
 import { useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
 import { billingApi } from "../api/billing";
+import { StatusTag } from "@/shared/components/status/StatusTag";
 
-const labels: Record<string, string> = {
-  CALCULATED: "Đã tính",
-  RECONCILED: "Đã đối soát",
-  SUBMITTED: "Đã gửi duyệt",
-  UNDER_REVIEW: "Đang duyệt",
-  REVISION: "Yêu cầu chỉnh sửa",
-  REJECTED: "Từ chối",
-  APPROVED: "Đã duyệt",
-  SIGNING: "Đang ký",
-  SIGNED: "Đã ký",
-  ISSUED: "Đã phát hành",
-};
 const actionNames: Record<string, string> = {
   "request-correction": "Ghi nhận sai lệch",
   recalculate: "Tính lại bảng thanh toán",
@@ -149,6 +137,12 @@ export function PaymentSheetDetailPage() {
           column={2}
           items={[
             {
+              key: "contract",
+              label: "Hợp đồng",
+              children: detail.data.contractNumber ?? sheet.contractId,
+            },
+            { key: "customer", label: "Khách hàng", children: detail.data.customerName ?? "—" },
+            {
               key: "period",
               label: "Kỳ",
               children: `${formatDate(sheet.periodFrom)} – ${formatDate(sheet.periodTo)}`,
@@ -157,9 +151,7 @@ export function PaymentSheetDetailPage() {
               key: "status",
               label: "Trạng thái",
               children: (
-                <Tag color={sheet.status === "ISSUED" ? "green" : "blue"}>
-                  {labels[sheet.status] ?? sheet.status}
-                </Tag>
+                <StatusTag kind="PAYMENT_SHEET" status={sheet.status} />
               ),
             },
             {

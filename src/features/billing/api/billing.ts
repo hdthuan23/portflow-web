@@ -42,6 +42,8 @@ export interface PaymentSheetLine {
   adjustsLineId: string | null;
 }
 export interface PaymentSheetDetail {
+  contractNumber?: string | null;
+  customerName?: string | null;
   sheet: PaymentSheet;
   lines: PaymentSheetLine[];
 }
