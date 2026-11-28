@@ -21,3 +21,9 @@ it("propagates authentication errors to existing session handling", async () => 
   http.get.mockRejectedValue(error);
   await expect(fetchUnreadCount()).rejects.toBe(error);
 });
+
+it.each(["unread", "read"] as const)("requests the %s filter", async (filter) => {
+  http.get.mockResolvedValue({ data: { items: [], total: 0, page: 1, size: 10 } });
+  await fetchNotifications(1, 10, filter);
+  expect(http.get).toHaveBeenCalledWith("/v1/notifications", { params: { page: 1, size: 10, filter } });
+});

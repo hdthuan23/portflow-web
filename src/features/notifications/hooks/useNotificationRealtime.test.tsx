@@ -104,7 +104,7 @@ it("retains 60-second REST polling when realtime is offline", async () => {
   const hook = renderHook(
     () => {
       useNotificationRealtime("user-a");
-      return useNotifications("user-a", 0, true);
+      return useNotifications("user-a", 0, true, "unread");
     },
     { wrapper },
   );
@@ -114,5 +114,27 @@ it("retains 60-second REST polling when realtime is offline", async () => {
   });
   expect(api.fetchUnreadCount).toHaveBeenCalledTimes(2);
   expect(api.fetchNotifications).toHaveBeenCalledTimes(2);
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith(0, 10, "unread");
+  hook.unmount();
+});
+
+it("refetches the active Read list and global count after a realtime event", async () => {
+  const api = await import("../api/notifications");
+  vi.mocked(api.fetchUnreadCount).mockResolvedValue(0);
+  vi.mocked(api.fetchNotifications).mockResolvedValue({ items: [], total: 0, page: 0, size: 10 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const hook = renderHook(() => {
+    useNotificationRealtime("user-a");
+    return useNotifications("user-a", 0, true, "read");
+  }, { wrapper });
+  await act(async () => {});
+  vi.mocked(api.fetchUnreadCount).mockClear();
+  vi.mocked(api.fetchNotifications).mockClear();
+  await act(async () => fake.on.mock.calls[0][1]({ notificationId: "id" }));
+  expect(api.fetchNotifications).toHaveBeenCalledWith(0, 10, "read");
+  expect(api.fetchUnreadCount).toHaveBeenCalled();
   hook.unmount();
 });
