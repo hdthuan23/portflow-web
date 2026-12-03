@@ -252,7 +252,7 @@ export function PaymentSheetDetailPage() {
             hasPermission("PaymentSheet.Adjust") && (
               <Button onClick={() => open("adjustments")}>Tạo bảng điều chỉnh</Button>
             )}
-          {hasPermission("Audit.ReadAll") && (
+          {(hasPermission("Audit.Read") || hasPermission("Audit.ReadAll")) && (
             <Link to={`/audit/PAYMENT_SHEET/${sheet.id}`}>Lịch sử thay đổi</Link>
           )}
         </Space>

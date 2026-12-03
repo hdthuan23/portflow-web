@@ -99,6 +99,7 @@ export function SigningPanel({
     void cache.invalidateQueries({ queryKey: ["signing"] });
     void cache.invalidateQueries({ queryKey: ["contracts"] });
     void cache.invalidateQueries({ queryKey: ["contract"] });
+    void cache.invalidateQueries({ queryKey: ["billing"] });
     void cache.invalidateQueries({ queryKey: ["payment-sheet"] });
     void cache.invalidateQueries({ queryKey: ["esign-documents"] });
   };

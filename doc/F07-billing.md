@@ -1,6 +1,6 @@
 # F07 — Bảng thanh toán (Billing)
 
-> **Cập nhật:** 21/11/2026 · **Nền code:** nhánh local `billing-test-integration`, dựa trên TEST BE/FE.
+> **Cập nhật:** 30/11/2026 · **Nền code:** nhánh local `billing-test-integration`, đồng bộ trên TEST BE/FE.
 > **Công nghệ:** ASP.NET Core/C#, PostgreSQL, React/TypeScript.
 > Tài liệu mô tả nghiệp vụ, DB và luồng xử lý theo code hiện tại; phân biệt yêu cầu đề bài, quyết định thiết kế và giới hạn triển khai.
 
@@ -55,6 +55,7 @@ Seed workflow hiện là **Kế toán trưởng → Ban Giám đốc**, không p
 | ------- | ------------------------------------------------------------ | ------------------------------------------------------------------ |
 | F01     | Quyền, danh bạ, loại PAYMENT_SHEET                           | Kiểm quyền API; loại hồ sơ phải hoạt động và yêu cầu ký khi submit |
 | F02/F04 | Khách hàng, hợp đồng ACTIVE, tiền tệ, dịch vụ, hiệu lực      | Kiểm kỳ/khách hàng/dịch vụ khi lập và tính lại                     |
+| F02 ← F07 | IPaymentSheetQuery (`BillingCustomerQuery`)                | Cung cấp tổng quan, tổng ISSUED (trừ CREDIT, không cộng khác tiền tệ) và danh sách phân trang theo khách hàng |
 | F05     | IPricingResolver, IPricingSnapshotService, catalog           | Dùng giá do resolver chọn, lưu snapshot và dấu vết sử dụng         |
 | F06     | IVolumeQuery, IVolumePeriodGuard                             | Đọc CONFIRMED trong kỳ LOCKED; giữ kỳ khi trình bảng gốc           |
 | F03     | IWorkflowService, IApprovableDocumentHandler                 | Gửi workflow, nhận callback trạng thái                             |
@@ -385,6 +386,10 @@ classDiagram
     class BillingDocumentRenderer {
         RenderAsync()
     }
+    class BillingCustomerQuery {
+        OverviewByCustomerAsync()
+        ListByCustomerAsync()
+    }
     PaymentSheetsController --> BillingService
     PaymentSheetsController --> BillingDocumentRenderer
     BillingService --> BillingStore
@@ -393,7 +398,7 @@ classDiagram
     BillingDocumentRenderer --> BillingStore
 ```
 
-Handler/renderer/listener hiện khai báo trong BillingModule.cs; không có nghĩa mỗi lớp có file riêng. F03 gọi BillingApprovalHandler; F08 gọi BillingSigningHandler và renderer theo loại PAYMENT_SHEET.
+Handler/renderer/listener hiện khai báo trong BillingModule.cs; `BillingCustomerQuery` (implement `IPaymentSheetQuery` cho F02 Customer) tách riêng tại `BillingCustomerQuery.cs`. F03 gọi BillingApprovalHandler; F08 gọi BillingSigningHandler và renderer theo loại PAYMENT_SHEET.
 
 ## 8. Sequence diagram
 
@@ -706,9 +711,10 @@ F03/F05/F06/F08 có thể trả mã riêng, ví dụ VOL_PERIOD_NOT_LOCKED, SIG_
 | ------------------ | ------------------------------------------------------------------------------------------- |
 | /billing           | Danh sách/kỳ/trạng thái/tổng; bấm số bảng mở chi tiết                                       |
 | /billing/new       | Chọn hợp đồng/kỳ, xem SL và đoạn giá, lưu bảng                                              |
-| /billing/{id}      | Dòng/tổng, sai lệch/tính lại, đối soát, trình, tiến độ F03, phiên F08, phát hành/điều chỉnh |
-| Inbox / Review F03 | Assignee duyệt/trả sửa/từ chối                                                              |
-| Xử lý phiên ký F08 | Quản trị retry theo quyền                                                                   |
+| /billing/{id}      | Dòng/tổng, sai lệch/tính lại, đối soát, trình, tiến độ F03, phiên F08, phát hành/điều chỉnh, link lịch sử thay đổi (`Audit.Read` / `Audit.ReadAll`) |
+| /customers/{id}    | Tổng quan và tab Bảng thanh toán theo khách hàng (đọc qua `IPaymentSheetQuery` với quyền `PaymentSheet.Read`) |
+| Inbox / Review F03 | Assignee duyệt/trả sửa/từ chối (tự làm mới cache `["billing"]` sau thao tác)                |
+| Xử lý phiên ký F08 | Quản trị retry theo quyền; `SigningPanel` làm mới cache `["billing"]` sau gửi/hủy ký        |
 
 **Tổng hiện tại** là số đang lưu; **Tổng dự kiến** là preview, chỉ ghi khi xác nhận. Hai tổng bằng nhau khi nguồn không đổi. Ghi nhận sai lệch không tự gửi thông báo giao việc.
 
@@ -810,7 +816,8 @@ Tài khoản realm dev: ops01 (SL), acc01 (Billing), chiefacc (Kế toán trư�
 
 ### 12.3 Bằng chứng kiểm tra
 
-- Lần gần nhất trong phiên làm việc: **23/23 test Billing tự động qua**. Integration dùng PostgreSQL/MinIO và F03/F08 thật; phản hồi provider được giả lập trong test.
+- Lần kiểm tra tích hợp gần nhất có Docker (21/11/2026): **23/23 test Billing tự động qua**. Integration dùng PostgreSQL/MinIO và F03/F08 thật; phản hồi provider được giả lập trong test.
+- Lần kiểm tra cập nhật (30/11/2026) sau khi bổ sung `BillingCustomerQuery`, sửa quyền link Audit và đồng bộ test ký: **32/32 test BE** (`BillingMathTests` gồm 4 unit test mới cho `BillingCustomerQuery`, `BillingCalculationTests`, `CustomerOverviewTests`, `ArchitectureTests`) qua; FE `tsc --noEmit` và `eslint` sạch, `vitest` qua **18/18** (`PaymentSheetSigning.test.tsx` 3/3, `CustomerCompletion.test.tsx` 15/15).
 - FE đã build/typecheck, lint file đổi; PDF Sao Mai render thành ảnh và kiểm bố cục.
 - Người dùng đã test tay PS-202612-00001 tới phiên F08 hiển thị Đã ký và bảng ISSUED. Đây là bằng chứng luồng thuận local, không phải chứng minh mọi nhánh lỗi.
 - Trả sửa, ký lỗi/thử lại, CREDIT, tính lại có test tự động; chưa ghi nhận test tay đầy đủ mọi ca.
@@ -852,11 +859,13 @@ Kết quả chỉ đúng cho code/cấu hình đã chạy; cần kiểm lại sa
 | SQL/khóa/version/CREDIT/counter | [BillingStore.cs](../../portflow-api/src/Billing/PortFlow.Billing/BillingStore.cs)                       |
 | DTO/lỗi/tính tiền/event         | [BillingModels.cs](../../portflow-api/src/Billing/PortFlow.Billing/BillingModels.cs)                     |
 | Handler/renderer/listener       | [BillingModule.cs](../../portflow-api/src/Billing/PortFlow.Billing/BillingModule.cs)                     |
+| Truy vấn theo khách hàng (F02)  | [BillingCustomerQuery.cs](../../portflow-api/src/Billing/PortFlow.Billing/BillingCustomerQuery.cs)       |
 | API/quyền                       | [PaymentSheetsController.cs](../../portflow-api/src/Billing/PortFlow.Billing/PaymentSheetsController.cs) |
 | Lựa chọn/preview                | [BillingCreateOptions.cs](../../portflow-api/src/Billing/PortFlow.Billing/BillingCreateOptions.cs)       |
 | Schema chính                    | [billing_init.sql](../../portflow-api/db/migration/V2026_10_28_1000__billing_init.sql)                   |
 | Workflow seed                   | [R__workflow_seed.sql](../../portflow-api/db/migration/R__workflow_seed.sql)                             |
-| Test                            | [BillingCalculationTests.cs](../../portflow-api/tests/PortFlow.Tests/Billing/BillingCalculationTests.cs) |
+| Unit test tính tiền & query KH  | [BillingMathTests.cs](../../portflow-api/tests/PortFlow.Tests/Billing/BillingMathTests.cs)               |
+| Integration test                | [BillingCalculationTests.cs](../../portflow-api/tests/PortFlow.Tests/Billing/BillingCalculationTests.cs) |
 | FE lập bảng                     | [CreatePaymentSheetPage.tsx](../src/features/billing/pages/CreatePaymentSheetPage.tsx)                   |
 | FE chi tiết/hành động           | [PaymentSheetDetailPage.tsx](../src/features/billing/pages/PaymentSheetDetailPage.tsx)                   |
 | FE danh sách                    | [PaymentSheetListPage.tsx](../src/features/billing/pages/PaymentSheetListPage.tsx)                       |

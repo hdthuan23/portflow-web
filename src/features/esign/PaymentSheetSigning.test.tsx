@@ -63,8 +63,8 @@ it("chỉ hiện phát hành khi đã ký và gửi phiên bản đang xem", asy
   await user.click(screen.getByRole("button", { name: "Xác nhận" }));
   await waitFor(() =>
     expect(api.post).toHaveBeenCalledWith(
-      "/v1/payment-sheets/sheet-1/publish",
-      null,
+      "/v1/payment-sheets/sheet-1/issue",
+      { expectedVersion: 7 },
       expect.objectContaining({
         headers: { "Idempotency-Key": expect.any(String), "If-Match": '"7"' },
       }),

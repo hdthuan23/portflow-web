@@ -18,6 +18,8 @@ export function documentQueryKeys(
         ["overlap-check"],
         ["global-reference"],
       ];
+    case "PAYMENT_SHEET":
+      return [["billing"]];
     default:
       return [];
   }
