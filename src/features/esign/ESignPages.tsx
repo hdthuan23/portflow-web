@@ -24,6 +24,8 @@ import { http } from "@/shared/lib/http";
 import { errorMessage } from "@/shared/lib/problem";
 import { idempotencyHeader, useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
 import { DateTimeText } from "@/shared/components/data/DateText";
+import { StatusTag } from "@/shared/components/status/StatusTag";
+import { documentTypeLabel, statusLabel } from "@/shared/lib/statusLabels";
 import { WorkflowProgressCard } from "@/features/workflow";
 
 type Session = {
@@ -372,7 +374,7 @@ export function ESignPage() {
         });
         return data.items.map((s) => ({
           value: s.id,
-          label: `${s.number} · ${sheetLabels[s.status] ?? s.status}`,
+          label: `${s.number} · ${statusLabel("PAYMENT_SHEET", s.status)}`,
         }));
       }
       const { data } = await http.get<{
@@ -455,18 +457,6 @@ export function ESignPage() {
   );
 }
 
-const sheetLabels: Record<string, string> = {
-  CALCULATED: "Đã tính phí",
-  RECONCILED: "Đã đối soát",
-  SUBMITTED: "Đã trình",
-  UNDER_REVIEW: "Đang duyệt",
-  APPROVED: "Đã duyệt",
-  REVISION: "Cần sửa",
-  REJECTED: "Từ chối",
-  SIGNING: "Đang ký",
-  SIGNED: "Đã ký",
-  ISSUED: "Đã phát hành",
-};
 type PaymentSheet = {
   id: string;
   number: string;
@@ -549,11 +539,7 @@ export function PaymentSheetSigning({ id }: { id: string }) {
     <Space orientation="vertical" size={20} style={{ width: "100%" }}>
       <Card
         title={sheet.number}
-        extra={
-          <Tag color={sheet.status === "ISSUED" ? "green" : "blue"}>
-            {sheetLabels[sheet.status] ?? sheet.status}
-          </Tag>
-        }
+        extra={<StatusTag kind="PAYMENT_SHEET" status={sheet.status} />}
       >
         <Descriptions
           column={{ xs: 1, sm: 2, lg: 3 }}
@@ -714,7 +700,11 @@ export function ESignAdminPage() {
           pagination={false}
           columns={[
             { title: "Mã phiên", dataIndex: "id" },
-            { title: "Loại hồ sơ", dataIndex: "documentType" },
+            {
+              title: "Loại hồ sơ",
+              dataIndex: "documentType",
+              render: (value: string) => documentTypeLabel(value),
+            },
             { title: "Lỗi gần nhất", dataIndex: "lastError" },
             { title: "Lần gửi", dataIndex: "attempt" },
             {

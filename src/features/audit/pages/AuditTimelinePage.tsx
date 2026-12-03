@@ -27,68 +27,15 @@ import { errorMessage } from "@/shared/lib/problem";
 
 import type { AuditEntry, AuditKind } from "../api/audit";
 import { useAuditEntry, useAuditTimeline, useVerifyAuditChain } from "../hooks/useAudit";
-
-const actionLabels: Record<string, string> = {
-  PERIOD_CREATED: "Tạo kỳ sản lượng",
-  PERIOD_LOCKED: "Khóa kỳ sản lượng",
-  PERIOD_REOPENED: "Mở lại kỳ sản lượng",
-  RECORDS_BATCH_UPSERTED: "Cập nhật dữ liệu sản lượng",
-  RECORD_CONFIRMED: "Xác nhận sản lượng",
-  IMPORT_COMMITTED: "Hoàn tất nhập dữ liệu",
-  ATTEMPT_DENIED: "Truy cập bị từ chối",
-  ENTITY_UPDATE: "Cập nhật thông tin",
-  ENTITY_INSERT: "Tạo mới bản ghi",
-  ENTITY_DELETE: "Xóa bản ghi",
-  STEP_APPROVED: "Phê duyệt bước",
-  STEP_REJECTED: "Từ chối bước",
-  CONTRACT_SUBMITTED: "Trình ký hợp đồng",
-};
-
-const entityTypeLabels: Record<string, string> = {
-  VOLUME_PERIOD: "Kỳ sản lượng",
-  VOLUME_RECORD: "Dòng sản lượng",
-  CONTRACT: "Hợp đồng",
-  CUSTOMER: "Khách hàng",
-  PAYMENT_SHEET: "Bảng tính cước",
-  USER: "Người dùng",
-};
-
-const fieldLabels: Record<string, string> = {
-  status: "Trạng thái",
-  Status: "Trạng thái",
-  periodFrom: "Từ ngày",
-  PeriodFrom: "Từ ngày",
-  periodTo: "Đến ngày",
-  PeriodTo: "Đến ngày",
-  contractId: "Mã hợp đồng",
-  ContractId: "Mã hợp đồng",
-  notes: "Ghi chú",
-  Notes: "Ghi chú",
-  lockSeq: "Số lần khóa",
-  LockSeq: "Số lần khóa",
-  reopenReason: "Lý do mở lại",
-  ReopenReason: "Lý do mở lại",
-  quantity: "Sản lượng",
-  Quantity: "Sản lượng",
-  serviceCode: "Mã dịch vụ",
-  ServiceCode: "Mã dịch vụ",
-  occurredOn: "Ngày phát sinh",
-  OccurredOn: "Ngày phát sinh",
-  uom: "Đơn vị tính",
-  Uom: "Đơn vị tính",
-};
-
-const kindLabels: Record<AuditKind, string> = {
-  BUSINESS: "Nghiệp vụ",
-  TECHNICAL: "Hệ thống / Dữ liệu",
-  SECURITY: "An ninh & Quyền",
-};
-
-const kindColors: Record<AuditKind, string> = {
-  BUSINESS: "blue",
-  TECHNICAL: "default",
-  SECURITY: "volcano",
-};
+import {
+  auditActionLabel,
+  auditEntityTypeLabel,
+  auditFieldLabel,
+  auditKindColor,
+  auditKindLabel,
+  auditStatusLabel,
+  formatAuditDiffValue,
+} from "../lib/auditLabels";
 
 const statusLabels: Record<string, { label: string; color: string }> = {
   OPEN: { label: "Đang mở", color: "blue" },
@@ -127,7 +74,7 @@ export function AuditTimelinePage() {
     return <Alert type="error" showIcon message="Không tải được nhật ký thao tác" description={errorMessage(timeline.error)} />;
   }
 
-  const documentName = entityTypeLabels[documentType ?? ""] ?? documentType ?? "Hồ sơ";
+  const documentName = documentType ? auditEntityTypeLabel(documentType) : "Hồ sơ";
 
   return (
     <>
@@ -202,22 +149,24 @@ export function AuditTimelinePage() {
         ) : (
           <Timeline
             items={entries.map((entry) => ({
-              color: kindColors[entry.kind],
+              color: auditKindColor(entry.kind),
               children: (
                 <Card size="small" hoverable onClick={() => setSelectedId(entry.id)}>
                   <Flex justify="space-between" gap={12} wrap>
                     <Space wrap>
-                      <Tag color={kindColors[entry.kind]}>{kindLabels[entry.kind] ?? entry.kind}</Tag>
-                      <Typography.Text strong>{actionLabels[entry.action] ?? entry.action}</Typography.Text>
+                      <Tag color={auditKindColor(entry.kind)}>{auditKindLabel(entry.kind)}</Tag>
+                      <Typography.Text strong>{auditActionLabel(entry.action)}</Typography.Text>
                     </Space>
                     <DateTimeText value={entry.occurredAt} />
                   </Flex>
                   <Typography.Text type="secondary" style={{ marginTop: 4, display: "block" }}>
-                    Người thực hiện: <b>{entry.actorNameSnapshot}</b> · Đối tượng: <b>{entityTypeLabels[entry.entityType] ?? entry.entityType}</b>
+                    Người thực hiện: <b>{entry.actorNameSnapshot}</b> · Đối tượng: <b>{auditEntityTypeLabel(entry.entityType)}</b>
                   </Typography.Text>
                   {(entry.fromStatus || entry.toStatus) && (
                     <Typography.Paragraph style={{ marginBottom: 0, marginTop: 4 }}>
-                      Thay đổi trạng thái: <Tag>{entry.fromStatus ?? "Khởi tạo"}</Tag> → <Tag color="blue">{entry.toStatus ?? "—"}</Tag>
+                      Thay đổi trạng thái:{" "}
+                      <Tag>{auditStatusLabel(entry.entityType, entry.fromStatus)}</Tag> →{" "}
+                      <Tag color="blue">{entry.toStatus ? auditStatusLabel(entry.entityType, entry.toStatus) : "—"}</Tag>
                     </Typography.Paragraph>
                   )}
                   {entry.note && (
@@ -265,19 +214,20 @@ export function AuditEntryDetails({ entry, showTechnicalDetails = false }: { ent
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
       <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label="Phân loại">
-          <Tag color={kindColors[entry.kind]}>{kindLabels[entry.kind] ?? entry.kind}</Tag>
+          <Tag color={auditKindColor(entry.kind)}>{auditKindLabel(entry.kind)}</Tag>
         </Descriptions.Item>
-        <Descriptions.Item label="Hành động">{actionLabels[entry.action] ?? entry.action}</Descriptions.Item>
+        <Descriptions.Item label="Hành động">{auditActionLabel(entry.action)}</Descriptions.Item>
         <Descriptions.Item label="Người thực hiện">{entry.actorNameSnapshot}</Descriptions.Item>
         <Descriptions.Item label="Thời gian thực hiện">
           <DateTimeText value={entry.occurredAt} />
         </Descriptions.Item>
         <Descriptions.Item label="Đối tượng">
-          {entityTypeLabels[entry.entityType] ?? entry.entityType} ({entry.entityId})
+          {auditEntityTypeLabel(entry.entityType)} ({entry.entityId})
         </Descriptions.Item>
         {(entry.fromStatus || entry.toStatus) && (
           <Descriptions.Item label="Trạng thái">
-            {entry.fromStatus ?? "Khởi tạo"} → <b>{entry.toStatus ?? "—"}</b>
+            {auditStatusLabel(entry.entityType, entry.fromStatus)} →{" "}
+            <b>{entry.toStatus ? auditStatusLabel(entry.entityType, entry.toStatus) : "—"}</b>
           </Descriptions.Item>
         )}
         {entry.note && <Descriptions.Item label="Ghi chú nghiệp vụ">{entry.note}</Descriptions.Item>}
@@ -323,9 +273,9 @@ function ChangeDiffView({ before, after }: { before: unknown; after: unknown }) 
     const isDifferent = JSON.stringify(valBefore) !== JSON.stringify(valAfter);
     return {
       key,
-      field: fieldLabels[key] ?? key,
-      valBefore: valBefore !== undefined ? String(valBefore) : "—",
-      valAfter: valAfter !== undefined ? String(valAfter) : "—",
+      field: auditFieldLabel(key),
+      valBefore: formatAuditDiffValue(valBefore),
+      valAfter: formatAuditDiffValue(valAfter),
       isDifferent,
     };
   });
@@ -385,11 +335,11 @@ export function VerifyDrawer({ open, onClose }: { open: boolean; onClose: () => 
           <Alert
             type={verify.data.valid ? "success" : "error"}
             showIcon
-            message={verify.data.valid ? "Chain valid" : "Phát hiện lỗi toàn vẹn"}
+            message={verify.data.valid ? "Chuỗi nhật ký hợp lệ (toàn vẹn)" : "Phát hiện lỗi toàn vẹn"}
             description={
               verify.data.valid
                 ? `Đã kiểm tra ${verify.data.checkedCount} bản ghi.`
-                : `Bản ghi lỗi đầu tiên: #${verify.data.firstBrokenId ?? "—"}. Expected: ${verify.data.expectedHash ?? "—"}, actual: ${verify.data.actualHash ?? "—"}.`
+                : `Bản ghi lỗi đầu tiên: #${verify.data.firstBrokenId ?? "—"}. Kỳ vọng: ${verify.data.expectedHash ?? "—"}, thực tế: ${verify.data.actualHash ?? "—"}.`
             }
           />
         )}

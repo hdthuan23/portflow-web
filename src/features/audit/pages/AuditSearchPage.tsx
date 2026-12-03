@@ -10,6 +10,12 @@ import { useSession } from "@/features/auth";
 import { exportAudit, type AuditEntry, type AuditSearchParams } from "../api/audit";
 import { useAuditSearch } from "../hooks/useAudit";
 import { AuditEntryDetails, VerifyDrawer } from "./AuditTimelinePage";
+import {
+  auditActionLabel,
+  auditEntityTypeLabel,
+  auditKindColor,
+  auditKindLabel,
+} from "../lib/auditLabels";
 
 interface SearchForm {
   entityType?: string;
@@ -52,8 +58,8 @@ export function AuditSearchPage() {
   return (
     <>
       <PageHeader
-        title="Tra cứu audit"
-        subtitle="Lọc theo entity, actor, action, correlation và thời gian."
+        title="Tra cứu nhật ký"
+        subtitle="Lọc theo đối tượng, người thực hiện, hành động, mã tương quan và thời gian."
         extra={
           canVerify && (
             <Button onClick={() => setVerifyOpen(true)}>
@@ -80,7 +86,7 @@ export function AuditSearchPage() {
           <Form.Item name="entityId" label="Mã hồ sơ (ID)"><Input placeholder="UUID" /></Form.Item>
           <Form.Item name="actorId" label="Mã người dùng"><Input placeholder="UUID" /></Form.Item>
           <Form.Item name="action" label="Hành động"><Input placeholder="PERIOD_LOCKED" /></Form.Item>
-          <Form.Item name="correlationId" label="Correlation"><Input /></Form.Item>
+          <Form.Item name="correlationId" label="Mã tương quan"><Input /></Form.Item>
           <Form.Item name="dates" label="Khoảng thời gian" rules={[{ required: false }]}>
             <DatePicker.RangePicker />
           </Form.Item>
@@ -118,10 +124,29 @@ export function AuditSearchPage() {
           columns={[
             { title: "ID", dataIndex: "id", width: 80 },
             { title: "Thời gian", render: (_: unknown, record: AuditEntry) => <DateTimeText value={record.occurredAt} /> },
-            { title: "Phân loại", render: (_: unknown, record: AuditEntry) => <Tag>{record.kind}</Tag> },
+            {
+              title: "Phân loại",
+              render: (_: unknown, record: AuditEntry) => (
+                <Tag color={auditKindColor(record.kind)} title={record.kind}>
+                  {auditKindLabel(record.kind)}
+                </Tag>
+              ),
+            },
             { title: "Người thực hiện", dataIndex: "actorNameSnapshot" },
-            { title: "Hành động", dataIndex: "action" },
-            { title: "Đối tượng", render: (_: unknown, record: AuditEntry) => `${record.entityType} / ${record.entityId}` },
+            {
+              title: "Hành động",
+              render: (_: unknown, record: AuditEntry) => (
+                <span title={record.action}>{auditActionLabel(record.action)}</span>
+              ),
+            },
+            {
+              title: "Đối tượng",
+              render: (_: unknown, record: AuditEntry) => (
+                <span title={`${record.entityType} / ${record.entityId}`}>
+                  {auditEntityTypeLabel(record.entityType)} / {record.entityId}
+                </span>
+              ),
+            },
           ]}
         />
       </Card>

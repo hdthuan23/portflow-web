@@ -1,18 +1,35 @@
 import { Tag } from "antd";
+import { statusLabel } from "@/shared/lib/statusLabels";
 
-const labels: Record<string, string> = {
+const fallbackLabels: Record<string, string> = {
   DRAFT: "Nháp",
-  SUBMITTED: "Đã trình",
-  UNDER_REVIEW: "Đang duyệt",
   REVISION_REQUESTED: "Yêu cầu sửa",
-  APPROVED: "Đã duyệt",
-  SIGNED: "Đã ký",
-  ISSUED: "Đã phát hành",
   PAID: "Đã thanh toán",
   CANCELLED: "Đã hủy",
-  REJECTED: "Bị từ chối",
+};
+
+const tagColors: Record<string, string> = {
+  CALCULATED: "default",
+  RECONCILED: "cyan",
+  SUBMITTED: "processing",
+  UNDER_REVIEW: "processing",
+  REVISION: "warning",
+  REVISION_REQUESTED: "warning",
+  APPROVED: "cyan",
+  SIGNING: "processing",
+  SIGNED: "success",
+  ISSUED: "success",
+  PAID: "success",
+  REJECTED: "error",
+  CANCELLED: "default",
 };
 
 export function CustomerPaymentStatus({ status }: { status: string }) {
-  return <Tag data-status={status}>{labels[status] ?? status}</Tag>;
+  const fromShared = statusLabel("PAYMENT_SHEET", status);
+  const label = fromShared !== status ? fromShared : (fallbackLabels[status] ?? status);
+  return (
+    <Tag color={tagColors[status]} data-status={status}>
+      {label}
+    </Tag>
+  );
 }
