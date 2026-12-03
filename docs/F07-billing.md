@@ -851,7 +851,7 @@ Kết quả chỉ đúng cho code/cấu hình đã chạy; cần kiểm lại sa
 
 ## 14. Mã nguồn tham chiếu
 
-Đường dẫn tính từ portflow-web/doc:
+Đường dẫn tính từ portflow-web/docs:
 
 | Nội dung                        | File                                                                                                     |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
