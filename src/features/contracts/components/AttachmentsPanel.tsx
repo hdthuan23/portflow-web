@@ -53,7 +53,17 @@ export function AttachmentsPanel({
   const download = async (attachment: AttachmentRef) => {
     try {
       const { url } = await fetchDownloadUrl(attachment.id);
-      window.open(url, "_blank", "noopener");
+      // <a download> bị trình duyệt bỏ qua với URL khác origin (MinIO) → tải blob rồi lưu tại chỗ, không đổi tab
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Tải tệp thất bại (${response.status})`);
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = attachment.fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
     } catch (error) {
       message.error(errorMessage(error));
     }
