@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { NotificationReadFilter } from "../api/notifications";
 import { fetchNotifications, fetchUnreadCount, markRead, markAllRead } from "../api/notifications";
 
-export function useNotifications(userId: string, page: number, open: boolean) {
+export function useNotifications(userId: string, page: number, open: boolean, filter: NotificationReadFilter) {
   const client = useQueryClient();
   const key = ["notifications", userId] as const;
   const refresh = () => client.invalidateQueries({ queryKey: key });
@@ -11,8 +12,8 @@ export function useNotifications(userId: string, page: number, open: boolean) {
     refetchInterval: 60_000,
   });
   const list = useQuery({
-    queryKey: [...key, "list", page],
-    queryFn: () => fetchNotifications(page, 10),
+    queryKey: [...key, "list", filter, page],
+    queryFn: () => fetchNotifications(page, 10, filter),
     enabled: open,
     refetchInterval: open ? 60_000 : false,
   });
