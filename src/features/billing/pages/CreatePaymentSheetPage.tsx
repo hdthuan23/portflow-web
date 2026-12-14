@@ -28,6 +28,7 @@ export function CreatePaymentSheetPage() {
   const options = useQuery({
     queryKey: ["billing", "create-options", contractId, periodId],
     queryFn: () => billingApi.createOptions(contractId, periodId),
+    enabled: !!contractId && !!periodId,
   });
   const existing = usePaymentSheets(undefined, 0, 100);
   const contract = choices.data?.contracts.find((item) => item.id === contractId);
@@ -135,7 +136,7 @@ export function CreatePaymentSheetPage() {
         >
           <Form.Item name="contractId" label="Hợp đồng đang hiệu lực" rules={[{ required: true }]}>
             <Select
-              loading={options.isLoading}
+              loading={choices.isLoading}
               placeholder="Chọn hợp đồng"
               options={choices.data?.contracts.map((item) => ({
                 value: item.id,
@@ -155,7 +156,7 @@ export function CreatePaymentSheetPage() {
                 create.resetKey();
               }}
               disabled={!contractId}
-              loading={options.isFetching}
+              loading={choices.isFetching}
               placeholder="Chọn kỳ"
               options={choices.data?.periods.map((item) => ({
                 value: item.id,
@@ -175,7 +176,7 @@ export function CreatePaymentSheetPage() {
               </Descriptions>
               <Typography.Title level={5}>Sản lượng và giá sẽ dùng để lập bảng</Typography.Title>
               <Table
-                rowKey={(row) => `${row.serviceCode}-${row.segmentFrom}`}
+                rowKey={(row) => `${row.serviceCode}-${row.segmentFrom}-${row.segmentTo}`}
                 pagination={false}
                 dataSource={volumeRows}
                 columns={[

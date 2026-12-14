@@ -818,6 +818,7 @@ Tài khoản realm dev: ops01 (SL), acc01 (Billing), chiefacc (Kế toán trư�
 
 - Lần kiểm tra tích hợp gần nhất có Docker (21/11/2026): **23/23 test Billing tự động qua**. Integration dùng PostgreSQL/MinIO và F03/F08 thật; phản hồi provider được giả lập trong test.
 - Lần kiểm tra cập nhật (30/11/2026) sau khi bổ sung `BillingCustomerQuery`, sửa quyền link Audit và đồng bộ test ký: **32/32 test BE** (`BillingMathTests` gồm 4 unit test mới cho `BillingCustomerQuery`, `BillingCalculationTests`, `CustomerOverviewTests`, `ArchitectureTests`) qua; FE `tsc --noEmit` và `eslint` sạch, `vitest` qua **18/18** (`PaymentSheetSigning.test.tsx` 3/3, `CustomerCompletion.test.tsx` 15/15).
+- Lần kiểm tra cập nhật (14/12/2026) sau khi bổ sung `PendingCorrection` (đọc `occurred_at` kiểu `NodaTime.Instant`) trả về từ `DetailAsync`/các thao tác cập nhật, hiển thị banner cảnh báo sai lệch + thuế suất snapshot + kiểm tra quyền đọc cho link Hợp đồng/Khách hàng trên `PaymentSheetDetailPage`, mở link `/billing/{uuid}` trên `notificationLink.ts`, thêm migration `V2026_12_14_1100__grant_billing_audit_read.sql` cấp `Audit.Read` cho `ACCOUNTANT`/`CHIEF_ACCOUNTANT`, và cập nhật `CustomerIntegrationTests` + `BillingCalculationTests` (khớp tách `OPS01`/`OPSLEAD`): BE trên Docker **55/55 test qua** (gồm **32/32 integration test thật**: `BillingInputIntegrationTests` 14/14 kể cả luồng Ghi nhận sai lệch → tính lại và `CustomerIntegrationTests` 18/18, cùng **23/23 unit test** `BillingCalculationTests`/`BillingMathTests`/`CustomerOverviewTests`); FE `tsc --noEmit`, `eslint` sạch 0 lỗi, `vitest` **22/22 qua** (`PaymentSheetDetailPage.test.tsx` 3/3, `notificationLink.test.ts` 1/1, `PaymentSheetSigning.test.tsx` 3/3, `CustomerCompletion.test.tsx` 15/15) và `npm run build` qua.
 - FE đã build/typecheck, lint file đổi; PDF Sao Mai render thành ảnh và kiểm bố cục.
 - Người dùng đã test tay PS-202612-00001 tới phiên F08 hiển thị Đã ký và bảng ISSUED. Đây là bằng chứng luồng thuận local, không phải chứng minh mọi nhánh lỗi.
 - Trả sửa, ký lỗi/thử lại, CREDIT, tính lại có test tự động; chưa ghi nhận test tay đầy đủ mọi ca.
@@ -840,12 +841,12 @@ Kết quả chỉ đúng cho code/cấu hình đã chạy; cần kiểm lại sa
 ## 13. Giới hạn hiện tại
 
 1. **Điều chỉnh:** theo quantity dương và giá/thuế gốc; chưa có điều chỉnh giá/thuế hồi tố hoặc sửa/xóa dòng adjustment trên UI.
-2. **Sai lệch:** chỉ audit; chưa có ticket giao bộ phận/thông báo tự động và xác minh tài liệu đính kèm riêng.
+2. **Sai lệch:** lưu audit và hiển thị banner cảnh báo lý do/người ghi nhận ngay trên chi tiết bảng; chưa có ticket giao bộ phận/thông báo tự động và xác minh tài liệu đính kèm riêng.
 3. **Hợp đồng:** còn SQL liên module; chưa chứng nhận mọi loại phụ lục/điều khoản theo thời gian. Kịch bản phức tạp cần nghiệm thu riêng.
 4. **Giá:** snapshot khi lập/tính lại. Đối soát/submit kiểm dòng đã chụp và SL, không tự cập nhật giá mới; cần tính lại trước duyệt nếu áp dụng thay đổi giá.
 5. **Quyền dữ liệu:** controller kiểm PaymentSheet.*, F03 kiểm assignee; chưa có scope phòng ban theo từng bảng tại controller Billing.
 6. **Chứng từ:** simulator đồ án, không phải hóa đơn/chữ ký số pháp lý; chưa có nghiệp vụ thu tiền/sổ công nợ.
-7. **Dữ liệu thử:** seed nằm trong bảng thật; adapter demo cũ còn trên máy nhưng bị loại khỏi biên dịch. Không gọi seed là dữ liệu kinh doanh thật.
+7. **Dữ liệu thử:** seed nằm trong bảng thật; adapter demo cũ đã được xóa sạch. Không gọi seed là dữ liệu kinh doanh thật.
 
 Đây là mô tả đúng hiện trạng để bàn giao, không phải yêu cầu mở rộng code trong lần cập nhật tài liệu này.
 

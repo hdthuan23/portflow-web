@@ -15,10 +15,12 @@ import {
   Spin,
   Table,
 } from "antd";
+import { HistoryOutlined } from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSession } from "@/features/auth";
 import { WorkflowProgressCard } from "@/features/workflow";
 import { SigningPanel } from "@/features/esign";
+import { DateTimeText } from "@/shared/components/data/DateText";
 import { PageHeader } from "@/shared/components/page/PageHeader";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { formatDate, formatNumber } from "@/shared/lib/format";
@@ -125,6 +127,11 @@ export function PaymentSheetDetailPage() {
         }
         extra={
           <Space>
+            {(hasPermission("Audit.Read") || hasPermission("Audit.ReadAll")) && (
+              <Link to={`/audit/PAYMENT_SHEET/${sheet.id}`}>
+                <Button icon={<HistoryOutlined />}>Lịch sử thay đổi</Button>
+              </Link>
+            )}
             <Button onClick={() => void detail.refetch()}>Tải lại</Button>
             <Link to="/billing">
               <Button>Danh sách</Button>
@@ -139,9 +146,27 @@ export function PaymentSheetDetailPage() {
             {
               key: "contract",
               label: "Hợp đồng",
-              children: detail.data.contractNumber ?? sheet.contractId,
+              children: hasPermission("Contract.Read") ? (
+                <Link to={`/contracts/${sheet.contractId}`}>
+                  {detail.data.contractNumber ?? sheet.contractId}
+                </Link>
+              ) : (
+                (detail.data.contractNumber ?? sheet.contractId)
+              ),
             },
-            { key: "customer", label: "Khách hàng", children: detail.data.customerName ?? "—" },
+            {
+              key: "customer",
+              label: "Khách hàng",
+              children: detail.data.customerName ? (
+                hasPermission("Customer.Read") ? (
+                  <Link to={`/customers/${sheet.customerId}`}>{detail.data.customerName}</Link>
+                ) : (
+                  detail.data.customerName
+                )
+              ) : (
+                "—"
+              ),
+            },
             {
               key: "period",
               label: "Kỳ",
@@ -184,6 +209,26 @@ export function PaymentSheetDetailPage() {
               : []),
           ]}
         />
+        {detail.data.pendingCorrection && (
+          <Alert
+            showIcon
+            type="warning"
+            title="Đang có yêu cầu ghi nhận sai lệch – cần sửa dữ liệu nguồn và tính lại bảng thanh toán trước khi đối soát."
+            description={
+              <>
+                <div>
+                  <strong>Lý do:</strong> {detail.data.pendingCorrection.reason}
+                </div>
+                <div>
+                  <strong>Người ghi nhận:</strong>{" "}
+                  {detail.data.pendingCorrection.requestedBy ?? "—"} ·{" "}
+                  <DateTimeText value={detail.data.pendingCorrection.requestedAt} />
+                </div>
+              </>
+            }
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {immutable && (
           <Alert
             showIcon
@@ -216,7 +261,13 @@ export function PaymentSheetDetailPage() {
               ),
             },
             { title: "Thành tiền", render: (_, row) => formatNumber(row.amount) },
-            { title: "Thuế", render: (_, row) => formatNumber(row.taxAmount) },
+            {
+              title: "Thuế",
+              render: (_, row) =>
+                row.taxRateSnapshot !== undefined
+                  ? `${formatNumber(row.taxAmount)} (${formatNumber(Math.round(row.taxRateSnapshot * 10000) / 100)}%)`
+                  : formatNumber(row.taxAmount),
+            },
           ]}
         />
         <Space wrap style={{ marginTop: 16 }}>
@@ -226,14 +277,23 @@ export function PaymentSheetDetailPage() {
           {editable && sheet.kind === "ORIGINAL" && hasPermission("PaymentSheet.Create") && (
             <>
               <Button onClick={() => open("request-correction")}>Ghi nhận sai lệch</Button>
-              <Button onClick={() => open("recalculate")}>Tính lại bảng thanh toán</Button>
+              <Button
+                type={detail.data.pendingCorrection ? "primary" : "default"}
+                onClick={() => open("recalculate")}
+              >
+                Tính lại bảng thanh toán
+              </Button>
             </>
           )}
           {editable && sheet.kind === "ADJUSTMENT" && hasPermission("PaymentSheet.Adjust") && (
             <Button onClick={() => open("adjustment-lines")}>Thêm dòng điều chỉnh</Button>
           )}
           {editable && sheet.status !== "RECONCILED" && hasPermission("PaymentSheet.Reconcile") && (
-            <Button disabled={!lines.length} onClick={() => open("reconcile")}>
+            <Button
+              type={detail.data.pendingCorrection ? "default" : "primary"}
+              disabled={!lines.length}
+              onClick={() => open("reconcile")}
+            >
               Xác nhận đối soát
             </Button>
           )}
@@ -252,9 +312,6 @@ export function PaymentSheetDetailPage() {
             hasPermission("PaymentSheet.Adjust") && (
               <Button onClick={() => open("adjustments")}>Tạo bảng điều chỉnh</Button>
             )}
-          {(hasPermission("Audit.Read") || hasPermission("Audit.ReadAll")) && (
-            <Link to={`/audit/PAYMENT_SHEET/${sheet.id}`}>Lịch sử thay đổi</Link>
-          )}
         </Space>
       </Card>
       {sheet.workflowInstanceId && (
@@ -365,14 +422,20 @@ export function PaymentSheetDetailPage() {
                 size="small"
                 loading={recalculation.isFetching}
                 pagination={false}
-                rowKey={(row) => `${row.serviceCode}:${row.segmentFrom}`}
+                rowKey={(row) => `${row.serviceCode}:${row.segmentFrom}:${row.segmentTo}`}
                 dataSource={recalculation.data?.volumes ?? []}
                 columns={[
                   {
                     title: "Dịch vụ / từ ngày",
                     render: (_, row) => `${row.serviceCode} · ${formatDate(row.segmentFrom)}`,
                   },
-                  { title: "SL mới", dataIndex: "quantity" },
+                  {
+                    title: "SL mới",
+                    render: (_, row) =>
+                      row.billedQuantity !== row.quantity
+                        ? `${formatNumber(row.quantity)} (tính phí: ${formatNumber(row.billedQuantity)})`
+                        : formatNumber(row.quantity),
+                  },
                   { title: "Tiền mới trước thuế", render: (_, row) => formatNumber(row.amount) },
                 ]}
               />

@@ -36,14 +36,21 @@ export interface PaymentSheetLine {
   billedQuantity: number;
   unitPriceSnapshot: number;
   amount: number;
+  taxRateSnapshot?: number;
   taxAmount: number;
   manualDelta: number;
   manualReason: string | null;
   adjustsLineId: string | null;
 }
+export interface PendingCorrection {
+  reason: string;
+  requestedBy: string | null;
+  requestedAt: string;
+}
 export interface PaymentSheetDetail {
   contractNumber?: string | null;
   customerName?: string | null;
+  pendingCorrection?: PendingCorrection | null;
   sheet: PaymentSheet;
   lines: PaymentSheetLine[];
 }
