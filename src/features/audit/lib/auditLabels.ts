@@ -2,6 +2,38 @@ import { statusLabel, type StatusKind } from "@/shared/lib/statusLabels";
 import type { AuditKind } from "../api/audit";
 
 const actionLabels: Record<string, string> = {
+  CONTRACT_CREATED: "Tạo hợp đồng",
+  CONTRACT_UPDATED: "Cập nhật hợp đồng",
+  CONTRACT_DELETED: "Xóa hợp đồng",
+  CONTRACT_CLONED: "Tạo hợp đồng từ bản sao",
+  CONTRACT_METADATA_UPDATED: "Cập nhật thông tin hợp đồng",
+  CONTRACT_APPROVED: "Phê duyệt hợp đồng",
+  CONTRACT_ACTIVATED: "Kích hoạt hợp đồng",
+  CONTRACT_CANCELLED: "Hủy hợp đồng",
+  CONTRACT_EXPIRED: "Hợp đồng hết hạn",
+  ADDENDUM_CREATED: "Tạo phụ lục",
+  ADDENDUM_UPDATED: "Cập nhật phụ lục",
+  ADDENDUM_CANCELLED: "Hủy phụ lục",
+  ADDENDUM_SUBMITTED: "Trình duyệt phụ lục",
+  ADDENDUM_APPROVED: "Phê duyệt phụ lục",
+  ADDENDUM_EFFECTIVE: "Phụ lục có hiệu lực",
+  PRICE_LIST_CREATED: "Tạo bảng giá",
+  PRICE_LIST_HEADER_UPDATED: "Cập nhật thông tin bảng giá",
+  PRICE_LIST_LINES_REPLACED: "Cập nhật dòng giá",
+  PRICE_LIST_SUBMITTED: "Trình duyệt bảng giá",
+  PRICE_LIST_EFFECTIVE: "Bảng giá có hiệu lực",
+  PRICE_LIST_SUPERSEDED: "Bảng giá được thay thế",
+  PRICE_LIST_EXPIRED: "Bảng giá hết hiệu lực",
+  PRICE_LIST_REJECTED: "Từ chối bảng giá",
+  SIGNING_STARTED: "Bắt đầu ký điện tử",
+  SIGNING_COMPLETED: "Ký điện tử hoàn tất",
+  SIGNING_RETRY_REQUIRED: "Yêu cầu thử ký lại",
+  SIGNING_CANCELLED: "Hủy phiên ký",
+  SIGNING_MANUAL_RETRY: "Thử ký lại thủ công",
+  DOCUMENT_APPROVED: "Phê duyệt hồ sơ",
+  DOCUMENT_REJECTED: "Từ chối hồ sơ",
+  STEP_ASSIGNED: "Phân công bước duyệt",
+  WORKFLOW_CANCELLED: "Hủy luồng duyệt",
   // Volume
   PERIOD_CREATED: "Tạo kỳ sản lượng",
   PERIOD_LOCKED: "Khóa kỳ sản lượng",
@@ -55,6 +87,12 @@ const entityTypeLabels: Record<string, string> = {
   SIGNING_SESSION: "Phiên ký điện tử",
   WORKFLOW_INSTANCE: "Phiên phê duyệt",
   USER: "Người dùng",
+  VOLUME_IMPORT: "Đợt nhập sản lượng",
+  BILLING_HOLD: "Giữ kỳ thanh toán",
+  WORKFLOW_STEP: "Bước phê duyệt",
+  HTTP_REQUEST: "Yêu cầu bị từ chối",
+  AuditExport: "Lần xuất audit",
+  AUDIT_QUERY: "Tra cứu audit",
 };
 
 const fieldLabels: Record<string, string> = {
@@ -142,6 +180,17 @@ export function auditActionLabel(action: string): string {
 export function auditEntityTypeLabel(entityType: string): string {
   return entityTypeLabels[entityType] ?? entityType;
 }
+
+export const auditEntityTypeOptions = [
+  "VOLUME_PERIOD", "VOLUME_RECORD", "VOLUME_IMPORT", "BILLING_HOLD", "PAYMENT_SHEET",
+  "CONTRACT", "ADDENDUM", "PRICE_LIST", "CUSTOMER", "SIGNING_SESSION",
+  "WORKFLOW_INSTANCE", "WORKFLOW_STEP", "USER", "HTTP_REQUEST", "AuditExport", "AUDIT_QUERY",
+].map((value) => ({ value, label: `${auditEntityTypeLabel(value)} (${value})` }));
+
+export const auditActionOptions = Object.keys(actionLabels).map((value) => ({
+  value,
+  label: `${auditActionLabel(value)} (${value})`,
+}));
 
 export function auditFieldLabel(field: string): string {
   return fieldLabels[field] ?? field;

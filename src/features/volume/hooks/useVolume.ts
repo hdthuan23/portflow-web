@@ -69,22 +69,22 @@ export function useBatchVolumeRecords(periodId: string) {
 
 export function useConfirmVolumeRecords(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((recordIds: string[] | undefined, _key) => confirmRecords(periodId, recordIds), {
+  return useIdempotentMutation((recordIds: string[] | undefined, key) => confirmRecords(periodId, recordIds, key), {
     onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
   });
 }
 
 export function useUpdateVolumeRecord(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((input: { recordId: string; record: Parameters<typeof updateRecord>[2]; version: number }, _key) =>
-    updateRecord(periodId, input.recordId, input.record, input.version), {
+  return useIdempotentMutation((input: { recordId: string; record: Parameters<typeof updateRecord>[2]; version: number }, key) =>
+    updateRecord(periodId, input.recordId, input.record, input.version, key), {
       onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
     });
 }
 
 export function useDeleteVolumeRecord(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((recordId: string, _key) => deleteRecord(periodId, recordId), {
+  return useIdempotentMutation((recordId: string, key) => deleteRecord(periodId, recordId, key), {
     onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
   });
 }
@@ -95,21 +95,21 @@ export function useVolumeSummary(periodId: string, enabled = true) {
 
 export function useUploadVolumeImport(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((file: File, _key) => uploadVolumeImport(periodId, file), {
+  return useIdempotentMutation((file: File, key) => uploadVolumeImport(periodId, file, key), {
     onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
   });
 }
 
 export function useCommitVolumeImport(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((batchId: string, _key) => commitVolumeImport(batchId), {
+  return useIdempotentMutation((batchId: string, key) => commitVolumeImport(batchId, key), {
     onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
   });
 }
 
 export function useDiscardVolumeImport(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((batchId: string, _key) => discardVolumeImport(batchId), {
+  return useIdempotentMutation((batchId: string, key) => discardVolumeImport(batchId, key), {
     onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
   });
 }
