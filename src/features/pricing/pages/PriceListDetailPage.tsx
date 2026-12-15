@@ -16,7 +16,13 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { EditOutlined, LockOutlined, MoreOutlined, PaperClipOutlined } from "@ant-design/icons";
+import {
+  EditOutlined,
+  HistoryOutlined,
+  LockOutlined,
+  MoreOutlined,
+  PaperClipOutlined,
+} from "@ant-design/icons";
 import dayjs from "dayjs";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -263,6 +269,7 @@ export function PriceListDetailPage() {
 
   const detail = query.data;
   const actions = priceListActions(detail, me, hasPermission);
+  const canReadAudit = hasPermission("Audit.Read") || hasPermission("Audit.ReadAll");
   const groupName =
     detail.serviceType === "*"
       ? "Mọi nhóm"
@@ -426,6 +433,11 @@ export function PriceListDetailPage() {
         actions={
           <>
             {primary}
+            {canReadAudit && (
+              <Link to={`/audit/PRICE_LIST/${detail.id}`}>
+                <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
+              </Link>
+            )}
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
                 <Button icon={<MoreOutlined />}>Thêm</Button>
