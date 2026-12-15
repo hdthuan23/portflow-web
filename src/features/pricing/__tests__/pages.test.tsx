@@ -8,10 +8,12 @@ import { renderWithProviders } from "@/test/render";
 import type { PriceListDetail } from "../api/priceLists";
 import { CreatePriceListPage } from "../pages/CreatePriceListPage";
 import { PriceListDetailPage } from "../pages/PriceListDetailPage";
+import { PriceListPage } from "../pages/PriceListPage";
 import { PriceResolvePage } from "../pages/PriceResolvePage";
 
 const mocks = vi.hoisted(() => ({
   fetchPriceList: vi.fn(),
+  fetchPriceLists: vi.fn(() => Promise.resolve({ items: [], total: 0, page: 0, size: 20 })),
   checkOverlap: vi.fn(),
   resolvePrices: vi.fn(),
 }));
@@ -53,7 +55,7 @@ vi.mock("@/features/pricing/api/priceLists", async (importOriginal) => ({
   fetchResolverPriority: vi.fn(() =>
     Promise.resolve(["CONTRACT", "CUSTOMER", "SERVICE_GROUP", "GLOBAL"]),
   ),
-  fetchPriceLists: vi.fn(() => Promise.resolve({ items: [], total: 0, page: 0, size: 20 })),
+  fetchPriceLists: mocks.fetchPriceLists,
   fetchVersions: vi.fn(() => Promise.resolve([])),
   fetchComparison: vi.fn(() =>
     Promise.resolve({ left: {}, right: {}, lines: [], headerChanges: {} }),
@@ -225,8 +227,54 @@ describe("PriceListDetailPage", () => {
     renderDetail(priceList(), meFixture({ permissions: ["PriceList.Read"], dataScope: "ALL" }));
     await screen.findByText("BG-2026-000123 · v2");
     expect(
-      screen.queryByRole("button", { name: /Gửi duyệt|Sửa thông tin|Thêm/ }),
+      screen.queryByRole("button", { name: /Gửi duyệt|Sửa thông tin|Thêm|Nhật ký Audit/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows audit link when user has Audit.Read and toggles currency editability by version", async () => {
+    const user = userEvent.setup();
+    renderDetail(
+      priceList({ listVersion: 1, previousVersionId: null }),
+      meFixture({
+        username: "sales01",
+        roles: ["SALES"],
+        permissions: ["PriceList.Read", "PriceList.Create", "Audit.Read"],
+      }),
+    );
+    expect(await screen.findByRole("link", { name: /Nhật ký Audit/ })).toHaveAttribute(
+      "href",
+      "/audit/PRICE_LIST/p1",
+    );
+
+    await user.click(screen.getByRole("button", { name: /Sửa thông tin/ }));
+    const currencyInput = await screen.findByRole("combobox", { name: "Tiền tệ" });
+    expect(currencyInput).not.toBeDisabled();
+  });
+
+  it("disables currency editing in HeaderDrawer for v2 drafts with previousVersionId", async () => {
+    const user = userEvent.setup();
+    renderDetail(priceList({ listVersion: 2, previousVersionId: "p0" }));
+    await user.click(await screen.findByRole("button", { name: /Sửa thông tin/ }));
+    const currencyInput = await screen.findByRole("combobox", { name: "Tiền tệ" });
+    expect(currencyInput).toBeDisabled();
+    expect(screen.getByText(/Tiền tệ cố định theo phiên bản trước/)).toBeInTheDocument();
+  });
+});
+
+describe("PriceListPage", () => {
+  it("passes latestOnly flag to backend list API", async () => {
+    mocks.fetchPriceLists.mockReset();
+    mocks.fetchPriceLists.mockResolvedValue({ items: [], total: 0, page: 0, size: 20 });
+    const user = userEvent.setup();
+    renderWithProviders(<PriceListPage />, { route: "/pricing", path: "/pricing", me: SALES });
+    await screen.findByText("Bảng giá");
+    expect(mocks.fetchPriceLists).toHaveBeenCalledWith(
+      expect.objectContaining({ latestOnly: true, page: 0, size: 20 }),
+    );
+    await user.click(screen.getByText("Tất cả version"));
+    expect(mocks.fetchPriceLists).toHaveBeenCalledWith(
+      expect.objectContaining({ latestOnly: false, page: 0, size: 20 }),
+    );
   });
 });
 

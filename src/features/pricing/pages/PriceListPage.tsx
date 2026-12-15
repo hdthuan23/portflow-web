@@ -28,7 +28,7 @@ import { statusOptions } from "@/shared/lib/statusLabels";
 
 import type { PriceListRow, PriceScope } from "../api/priceLists";
 import { ScopeTag, ScopeTargetLabel } from "../components/ScopeTag";
-import { SCOPE_META, SCOPE_PRIORITY, latestPerChain } from "../domain";
+import { SCOPE_META, SCOPE_PRIORITY } from "../domain";
 import { usePriceLists, usePriceListVersions } from "../hooks/usePricing";
 
 type Filters = {
@@ -79,6 +79,7 @@ export function PriceListPage() {
   const latestOnly = filters.mode !== "all";
   const groups = useServiceGroups();
   const query = usePriceLists({
+    latestOnly,
     scope: filters.scope,
     scopeId: filters.scopeId,
     serviceType: filters.serviceType,
@@ -88,7 +89,7 @@ export function PriceListPage() {
     size: list.size,
   });
   const groupName = new Map((groups.data ?? []).map((group) => [group.code, group.name]));
-  const rows = latestOnly ? latestPerChain(query.data?.items ?? []) : (query.data?.items ?? []);
+  const rows = query.data?.items ?? [];
 
   return (
     <>
