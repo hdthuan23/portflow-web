@@ -2,10 +2,11 @@ import { App, Button, DatePicker, Drawer, Flex, Form, Input, Select } from "antd
 import dayjs, { type Dayjs } from "dayjs";
 
 import { useConflictModal } from "@/shared/components/feedback/useConflictModal";
+import { formatDate } from "@/shared/lib/format";
 import { errorCodeOf, errorMessage, isConflict } from "@/shared/lib/problem";
 
 import type { PriceListDetail } from "../api/priceLists";
-import { useUpdateHeader } from "../hooks/usePricing";
+import { useContractTarget, useUpdateHeader } from "../hooks/usePricing";
 
 interface Values {
   name: string;
@@ -26,6 +27,14 @@ export function HeaderDrawer({
   const [form] = Form.useForm<Values>();
   const update = useUpdateHeader(priceList.id);
   const showConflict = useConflictModal();
+  const contract = useContractTarget(priceList.scope === "CONTRACT" ? priceList.scopeId : null);
+  const canEditCurrency = priceList.listVersion === 1 && !priceList.previousVersionId;
+  const contractRange = contract.data
+    ? { from: dayjs(contract.data.effectiveFrom), to: dayjs(contract.data.effectiveTo) }
+    : null;
+  const disabledDate = (date: Dayjs) =>
+    !!contractRange &&
+    (date.isBefore(contractRange.from, "day") || date.isAfter(contractRange.to, "day"));
 
   const submit = (values: Values) =>
     update.mutate(
@@ -56,6 +65,8 @@ export function HeaderDrawer({
             form.setFields([{ name: "validTo", errors: [errorMessage(error)] }]);
           } else if (code === "PRC_SCOPE_TARGET_INVALID") {
             form.setFields([{ name: "validFrom", errors: [errorMessage(error)] }]);
+          } else if (code === "PRC_SCOPE_INVALID") {
+            form.setFields([{ name: "currency", errors: [errorMessage(error)] }]);
           } else {
             message.error(errorMessage(error));
           }
@@ -98,8 +109,13 @@ export function HeaderDrawer({
         >
           <Input maxLength={255} />
         </Form.Item>
-        <Form.Item name="currency" label="Tiền tệ">
+        <Form.Item
+          name="currency"
+          label="Tiền tệ"
+          extra={!canEditCurrency ? "Tiền tệ cố định theo phiên bản trước trong chuỗi." : undefined}
+        >
           <Select
+            disabled={!canEditCurrency}
             options={[
               { value: "VND", label: "VND" },
               { value: "USD", label: "USD" },
@@ -112,8 +128,13 @@ export function HeaderDrawer({
             name="validFrom"
             label="Hiệu lực từ"
             rules={[{ required: true, message: "Select a date" }]}
+            extra={
+              contract.data
+                ? `Hiệu lực HĐ: ${formatDate(contract.data.effectiveFrom)} – ${formatDate(contract.data.effectiveTo)}`
+                : undefined
+            }
           >
-            <DatePicker format="DD/MM/YYYY" />
+            <DatePicker format="DD/MM/YYYY" disabledDate={disabledDate} />
           </Form.Item>
           <Form.Item
             name="validTo"
@@ -130,7 +151,7 @@ export function HeaderDrawer({
               }),
             ]}
           >
-            <DatePicker format="DD/MM/YYYY" allowClear />
+            <DatePicker format="DD/MM/YYYY" allowClear disabledDate={disabledDate} />
           </Form.Item>
         </Flex>
         <Form.Item name="note" label="Ghi chú">
