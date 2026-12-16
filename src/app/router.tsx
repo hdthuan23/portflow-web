@@ -225,6 +225,10 @@ export const routes: RouteObject[] = [
                     path: "outbox",
                     element: guarded(["System.Admin"], lazyPage(admin, "OutboxPage")),
                   },
+                  {
+                    path: "scheduler",
+                    element: guarded(["System.Admin"], lazyPage(admin, "SchedulerPage")),
+                  },
                 ],
               },
               { path: "404", element: <NotFoundPage /> },

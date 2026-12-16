@@ -1,5 +1,5 @@
 vi.mock("../hooks/useNotificationRealtime", () => ({ useNotificationRealtime: vi.fn() }));
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import { NotificationBell } from "./NotificationBell";
@@ -35,10 +35,10 @@ async function open() {
 it("lists notifications, badge, verified link and zero-based pagination", async () => {
   const user = await open();
   expect(await screen.findByText("Cần duyệt")).toBeInTheDocument();
-  expect(screen.getByText("Chưa đọc")).toBeInTheDocument();
+  expect(within(screen.getByRole("article")).getByText("Chưa đọc")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", item.link);
   await user.click(screen.getByTitle("2"));
-  await waitFor(() => expect(api.fetchNotifications).toHaveBeenCalledWith(1, 10));
+  await waitFor(() => expect(api.fetchNotifications).toHaveBeenCalledWith(1, 10, "all"));
 });
 it("marks one read and refreshes list and count", async () => {
   const user = await open();
@@ -53,7 +53,7 @@ it("marks one read and refreshes list and count", async () => {
   await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
   await waitFor(() => expect(api.markRead).toHaveBeenCalledWith("n1", expect.anything()));
   expect(await screen.findByRole("button", { name: "Thông báo: 0 chưa đọc" })).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByText("Chưa đọc")).not.toBeInTheDocument());
+  await waitFor(() => expect(within(screen.getByRole("article")).queryByText("Chưa đọc")).not.toBeInTheDocument());
 });
 it("marks all read and refreshes", async () => {
   const user = await open();
@@ -87,7 +87,7 @@ it("keeps mutation failure visible", async () => {
   await screen.findByText("Cần duyệt");
   await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
   expect(await screen.findByRole("alert")).toBeInTheDocument();
-  expect(screen.getByText("Chưa đọc")).toBeInTheDocument();
+  expect(within(screen.getByRole("article")).getByText("Chưa đọc")).toBeInTheDocument();
 });
 
 it("reports count failure instead of showing a fabricated zero", async () => {
@@ -98,4 +98,55 @@ it("reports count failure instead of showing a fabricated zero", async () => {
     await screen.findByRole("button", { name: "Thông báo: không tải được số chưa đọc" }),
   );
   expect(await screen.findByRole("alert")).toBeInTheDocument();
+});
+
+it("switches filters, resets pagination and renders filter-specific empty states", async () => {
+  const user = await open();
+  await screen.findByText(item.title);
+  await user.click(screen.getByTitle("2"));
+  await waitFor(() => expect(api.fetchNotifications).toHaveBeenCalledWith(1, 10, "all"));
+  api.fetchNotifications.mockResolvedValue({ items: [], total: 0, page: 0, size: 10 });
+  const filters = within(screen.getByRole("radiogroup", { name: "Lọc thông báo" }));
+  await user.click(filters.getByRole("radio", { name: "Đã đọc" }).closest("label")!);
+  expect(await screen.findByText("Không có thông báo đã đọc")).toBeInTheDocument();
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith(0, 10, "read");
+  expect(filters.getByRole("radio", { name: "Đã đọc" })).toBeChecked();
+  await user.click(filters.getByRole("radio", { name: "Chưa đọc" }).closest("label")!);
+  expect(await screen.findByText("Không có thông báo chưa đọc")).toBeInTheDocument();
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith(0, 10, "unread");
+  await user.click(filters.getByRole("radio", { name: "Tất cả" }).closest("label")!);
+  expect(await screen.findByText("Chưa có thông báo")).toBeInTheDocument();
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith(0, 10, "all");
+});
+
+it.each(["one", "all"])("updates the Unread list and badge after marking %s read", async (scope) => {
+  const user = await open();
+  await user.click(screen.getByRole("radio", { name: "Chưa đọc" }).closest("label")!);
+  await screen.findByRole("article");
+  api.fetchNotifications.mockResolvedValue({ items: [], total: 0, page: 0, size: 10 });
+  api.fetchUnreadCount.mockResolvedValue(0);
+  await user.click(screen.getByRole("button", {
+    name: scope === "one" ? "Đánh dấu đã đọc" : "Đánh dấu tất cả đã đọc",
+  }));
+  expect(await screen.findByText("Không có thông báo chưa đọc")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Thông báo: 0 chưa đọc" })).toBeInTheDocument();
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith(0, 10, "unread");
+});
+
+it("moves to the last valid page when marking the last unread row on a page", async () => {
+  const user = await open();
+  await user.click(screen.getByRole("radio", { name: "Chưa đọc" }).closest("label")!);
+  await screen.findByText(item.title);
+  await user.click(screen.getByTitle("2"));
+  await waitFor(() => expect(api.fetchNotifications).toHaveBeenCalledWith(1, 10, "unread"));
+  await screen.findByRole("button", { name: "Đánh dấu đã đọc" });
+  api.fetchNotifications.mockImplementation(async (page: number) => ({
+    items: page === 0 ? [{ ...item, id: "remaining", title: "Thông báo còn lại" }] : [],
+    total: 10,
+    page,
+    size: 10,
+  }));
+  await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc" }));
+  expect(await screen.findByText("Thông báo còn lại")).toBeInTheDocument();
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith(0, 10, "unread");
 });

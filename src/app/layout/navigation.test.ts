@@ -53,9 +53,10 @@ describe("visibleNavigation", () => {
     expect(visible.map((group) => group.key)).toEqual(["work", "admin"]);
   });
 
-  it("hàng đợi sự kiện (outbox) chỉ hiện với System.Admin", () => {
+  it("outbox và job định kỳ chỉ hiện với System.Admin", () => {
     expect(paths(["User.Admin"])).not.toContain("/admin/outbox");
-    expect(paths(["System.Admin"])).toEqual(["/", "/admin/outbox"]);
+    expect(paths(["User.Admin"])).not.toContain("/admin/scheduler");
+    expect(paths(["System.Admin"])).toEqual(["/", "/admin/outbox", "/admin/scheduler"]);
   });
 });
 

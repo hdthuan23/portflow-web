@@ -1,6 +1,8 @@
 import { http } from "@/shared/lib/http";
 import type { PageResponse } from "@/shared/types/api";
 
+export type NotificationReadFilter = "all" | "unread" | "read";
+
 export interface NotificationItem {
   id: string;
   type: string;
@@ -10,9 +12,15 @@ export interface NotificationItem {
   createdAt: string;
   readAt: string | null;
 }
-export async function fetchNotifications(page: number, size: number) {
+export async function fetchNotifications(
+  page: number,
+  size: number,
+  filter: NotificationReadFilter = "all",
+) {
   return (
-    await http.get<PageResponse<NotificationItem>>("/v1/notifications", { params: { page, size } })
+    await http.get<PageResponse<NotificationItem>>("/v1/notifications", {
+      params: { page, size, ...(filter === "all" ? {} : { filter }) },
+    })
   ).data;
 }
 export async function fetchUnreadCount() {

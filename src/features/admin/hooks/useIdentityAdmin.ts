@@ -20,6 +20,7 @@ import {
   type UserFilter,
 } from "../api/identity";
 import { fetchIncompletePublications, resubmitOutbox } from "../api/outbox";
+import { fetchScheduledJobs, runScheduledJob } from "../api/scheduler";
 
 export const identityKeys = {
   users: (filter: UserFilter = {}) => ["admin", "users", filter] as const,
@@ -29,6 +30,7 @@ export const identityKeys = {
   permissions: ["admin", "permissions"] as const,
   documentTypes: ["admin", "document-types"] as const,
   outbox: ["admin", "outbox"] as const,
+  scheduler: ["admin", "scheduler", "jobs"] as const,
 };
 
 export function useUsers(filter: UserFilter = {}) {
@@ -125,5 +127,20 @@ export function useResubmitOutbox() {
   const queryClient = useQueryClient();
   return useIdempotentMutation((_: void, key) => resubmitOutbox(key), {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: identityKeys.outbox }),
+  });
+}
+
+export function useScheduledJobs() {
+  return useQuery({
+    queryKey: identityKeys.scheduler,
+    queryFn: fetchScheduledJobs,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useRunScheduledJob() {
+  const queryClient = useQueryClient();
+  return useIdempotentMutation((name: string, key: string) => runScheduledJob(name, key), {
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: identityKeys.scheduler }),
   });
 }

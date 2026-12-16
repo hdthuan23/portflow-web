@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Badge, Button, Empty, Flex, Pagination, Popover, Spin, Tag, Typography } from "antd";
+import { Badge, Button, Empty, Flex, Pagination, Popover, Radio, Spin, Tag, Typography } from "antd";
 import { BellOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
 import { useSession } from "@/features/auth/session";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { useNotificationRealtime } from "../hooks/useNotificationRealtime";
 import { useNotifications } from "../hooks/useNotifications";
+import type { NotificationReadFilter } from "../api/notifications";
 import { notificationLink } from "../lib/notificationLink";
 
 export function NotificationBell() {
@@ -13,7 +14,8 @@ export function NotificationBell() {
   useNotificationRealtime(me.id);
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
-  const { count, list, read, readAll, refresh } = useNotifications(me.id, page, open);
+  const [filter, setFilter] = useState<NotificationReadFilter>("all");
+  const { count, list, read, readAll, refresh } = useNotifications(me.id, page, open, filter);
   const busy = read.isPending || readAll.isPending;
   return (
     <Popover
@@ -38,18 +40,49 @@ export function NotificationBell() {
               size="small"
               disabled={busy || !count.data}
               loading={readAll.isPending}
-              onClick={() => readAll.mutate()}
+              onClick={() =>
+                readAll.mutate(undefined, {
+                  onSuccess: () => {
+                    if (page > 0) setPage(0);
+                  },
+                })
+              }
             >
               Đánh dấu tất cả đã đọc
             </Button>
           </Flex>
+          <Radio.Group
+            role="radiogroup"
+            aria-label="Lọc thông báo"
+            size="small"
+            optionType="button"
+            value={filter}
+            options={[
+              { value: "all", label: "Tất cả" },
+              { value: "unread", label: "Chưa đọc" },
+              { value: "read", label: "Đã đọc" },
+            ]}
+            onChange={(event) => {
+              setFilter(event.target.value);
+              setPage(0);
+            }}
+            style={{ marginBottom: 8 }}
+          />
           <ProblemAlert error={count.error || list.error || read.error || readAll.error} />
           {list.isPending ? (
             <div role="status" aria-label="Đang tải thông báo">
               <Spin />
             </div>
           ) : !list.isError && list.data?.items.length === 0 ? (
-            <Empty description="Chưa có thông báo" />
+            <Empty
+              description={
+                filter === "unread"
+                  ? "Không có thông báo chưa đọc"
+                  : filter === "read"
+                    ? "Không có thông báo đã đọc"
+                    : "Chưa có thông báo"
+              }
+            />
           ) : (
             <div style={{ maxHeight: 400, overflowY: "auto" }}>
               {list.data?.items.map((item) => {
@@ -89,7 +122,15 @@ export function NotificationBell() {
                           size="small"
                           disabled={busy}
                           loading={read.isPending && read.variables === item.id}
-                          onClick={() => read.mutate(item.id)}
+                          onClick={() =>
+                            read.mutate(item.id, {
+                              onSuccess: () => {
+                                if (filter === "unread" && page > 0 && list.data?.items.length === 1) {
+                                  setPage(page - 1);
+                                }
+                              },
+                            })
+                          }
                         >
                           Đánh dấu đã đọc
                         </Button>
