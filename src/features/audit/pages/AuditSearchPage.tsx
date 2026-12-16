@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, Card, DatePicker, Drawer, Form, Input, Space, Table, Tag } from "antd";
+import { Alert, Button, Card, DatePicker, Drawer, Form, Input, Select, Space, Table, Tag } from "antd";
 import dayjs from "dayjs";
 
 import { DateTimeText } from "@/shared/components/data/DateText";
@@ -12,7 +12,9 @@ import { useAuditSearch } from "../hooks/useAudit";
 import { AuditEntryDetails, VerifyDrawer } from "./AuditTimelinePage";
 import {
   auditActionLabel,
+  auditActionOptions,
   auditEntityTypeLabel,
+  auditEntityTypeOptions,
   auditKindColor,
   auditKindLabel,
 } from "../lib/auditLabels";
@@ -82,10 +84,14 @@ export function AuditSearchPage() {
             setParams(next);
           }}
         >
-          <Form.Item name="entityType" label="Loại hồ sơ"><Input placeholder="VOLUME_PERIOD" /></Form.Item>
+          <Form.Item name="entityType" label="Loại hồ sơ">
+            <Select allowClear showSearch optionFilterProp="label" options={auditEntityTypeOptions} placeholder="Chọn loại hồ sơ" style={{ width: 240 }} />
+          </Form.Item>
           <Form.Item name="entityId" label="Mã hồ sơ (ID)"><Input placeholder="UUID" /></Form.Item>
           <Form.Item name="actorId" label="Mã người dùng"><Input placeholder="UUID" /></Form.Item>
-          <Form.Item name="action" label="Hành động"><Input placeholder="PERIOD_LOCKED" /></Form.Item>
+          <Form.Item name="action" label="Hành động">
+            <Select allowClear showSearch optionFilterProp="label" options={auditActionOptions} placeholder="Chọn hành động" style={{ width: 260 }} />
+          </Form.Item>
           <Form.Item name="correlationId" label="Mã tương quan"><Input /></Form.Item>
           <Form.Item name="dates" label="Khoảng thời gian" rules={[{ required: false }]}>
             <DatePicker.RangePicker />

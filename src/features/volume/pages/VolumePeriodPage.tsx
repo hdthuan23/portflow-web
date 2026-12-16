@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   App,
   Alert,
@@ -25,6 +25,7 @@ import {
 import {
   ArrowLeftOutlined,
   DownloadOutlined,
+  FileExcelOutlined,
   FilePdfOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -41,8 +42,11 @@ import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
 import {
   useAcquireVolumeHold,
   useBatchVolumeRecords,
+  useCommitVolumeImport,
   useConfirmVolumeRecords,
   useCreateVolumePeriod,
+  useDiscardVolumeImport,
+  useUploadVolumeImport,
   useVolumePeriods,
   useLockVolumePeriod,
   useReleaseVolumeHold,
@@ -52,7 +56,7 @@ import {
   useActiveContracts,
 } from "../hooks/useVolume";
 import { useContract, useServices } from "@/features/contracts/hooks/useContracts";
-import type { PeriodStatus, RecordRequest } from "../api/volume";
+import type { PeriodStatus, RecordRequest, VolumeImportBatch } from "../api/volume";
 
 interface PeriodForm {
   contractId: string;
@@ -77,17 +81,17 @@ const recordStatusConfig: Record<string, { label: string; color: string }> = {
   CONFIRMED: { label: "Đã xác nhận", color: "green" },
 };
 
-export const contractNames: Record<string, string> = {
+const contractNames: Record<string, string> = {
   "0192f0c0-0000-7000-8000-000000000101": "HD-2026-900101 – HĐ Khai thác cảng Biển Xanh",
   "0192f0c0-0000-7000-8000-000000000102": "HD-2026-900102 – HĐ Vận tải & Bốc xếp Sao Mai",
 };
 
-export const customerNames: Record<string, string> = {
+const customerNames: Record<string, string> = {
   "0192f0b0-0000-7000-8000-000000000001": "Công ty TNHH Vận tải Biển Xanh",
   "0192f0b0-0000-7000-8000-000000000002": "Công ty CP Logistics Sao Mai",
 };
 
-export const availableContracts = [
+const availableContracts = [
   {
     contractId: "0192f0c0-0000-7000-8000-000000000101",
     contractNumber: "HD-2026-900101",
@@ -104,7 +108,7 @@ export const availableContracts = [
   },
 ];
 
-export interface ParsedPdfData {
+interface ParsedPdfData {
   title: string;
   contractNumber?: string;
   contractId?: string;
@@ -113,7 +117,7 @@ export interface ParsedPdfData {
   recordsCount: number;
 }
 
-export function parsePdfVolumeText(text: string): ParsedPdfData {
+function parsePdfVolumeText(text: string): ParsedPdfData {
   const contractMatch = text.match(/HD-2026-\d+/i) || text.match(/HD[-\s_]\d{4}[-\s_]\d+/i);
   const contractNumber = contractMatch ? contractMatch[0].replace(/\s/g, "") : undefined;
 
@@ -186,19 +190,27 @@ export function VolumePeriodPage() {
 
 function VolumeWorkspace() {
   const [status, setStatus] = useState<"ALL" | PeriodStatus>("ALL");
+  const [periodDates, setPeriodDates] = useState<[string | null, string | null]>([null, null]);
+  const [contractSearch, setContractSearch] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
   const periods = useVolumePeriods(status === "ALL" ? undefined : { status });
   const activeContractsQuery = useActiveContracts();
+  const contractLabels = useMemo(() => Object.fromEntries(
+    (activeContractsQuery.data ?? []).map((contract) => [contract.contractId, contract.contractNumber]),
+  ), [activeContractsQuery.data]);
+  const customerLabels = useMemo(() => Object.fromEntries(
+    (activeContractsQuery.data ?? []).map((contract) => [contract.customerId, contract.customerName]),
+  ), [activeContractsQuery.data]);
+  const filteredPeriods = useMemo(() => (periods.data ?? []).filter((period) => {
+    const [from, to] = periodDates;
+    const matchesDates = (!from || period.periodTo >= from) && (!to || period.periodFrom <= to);
+    const contractLabel = period.contractNumber ?? contractLabels[period.contractId] ?? contractNames[period.contractId] ?? period.contractId;
+    const customerLabel = period.customerName ?? customerLabels[period.customerId] ?? customerNames[period.customerId] ?? period.customerId;
+    const matchesContract = contractLabel.toLocaleLowerCase().includes(contractSearch.trim().toLocaleLowerCase());
+    const matchesCustomer = customerLabel.toLocaleLowerCase().includes(customerSearch.trim().toLocaleLowerCase());
+    return matchesDates && matchesContract && matchesCustomer;
+  }), [periods.data, periodDates, contractSearch, customerSearch, contractLabels, customerLabels]);
   const canRecord = usePermission("Volume.Record");
-
-  const contractMap = (activeContractsQuery.data ?? []).reduce<Record<string, string>>((acc, item) => {
-    acc[item.contractId] = item.contractNumber;
-    return acc;
-  }, { ...contractNames });
-
-  const customerMap = (activeContractsQuery.data ?? []).reduce<Record<string, string>>((acc, item) => {
-    acc[item.customerId] = item.customerName;
-    return acc;
-  }, { ...customerNames });
 
   return (
     <>
@@ -243,14 +255,27 @@ function VolumeWorkspace() {
             ]}
             style={{ width: 160 }}
           />
+          <DatePicker.RangePicker
+            value={periodDates.map((date) => date ? dayjs(date) : null) as [Dayjs | null, Dayjs | null]}
+            onChange={(dates) => setPeriodDates([dates?.[0]?.format("YYYY-MM-DD") ?? null, dates?.[1]?.format("YYYY-MM-DD") ?? null])}
+            placeholder={["Từ ngày", "Đến ngày"]}
+          />
+          <Input allowClear value={contractSearch} onChange={(event) => setContractSearch(event.target.value)} placeholder="Mã hợp đồng" style={{ width: 190 }} />
+          <Input allowClear value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Tên khách hàng" style={{ width: 220 }} />
+          <Button onClick={() => {
+            setStatus("ALL");
+            setPeriodDates([null, null]);
+            setContractSearch("");
+            setCustomerSearch("");
+          }}>Xóa bộ lọc</Button>
           <Button icon={<ReloadOutlined />} onClick={() => void periods.refetch()}>Tải lại</Button>
         </Space>
       </Card>
-      <Card title={`Danh sách kỳ (${periods.data?.length ?? 0})`} loading={periods.isLoading}>
+      <Card title={`Danh sách kỳ (${filteredPeriods.length})`} loading={periods.isLoading}>
         {periods.isError ? <Alert type="error" showIcon message="Không tải được danh sách kỳ" description={errorMessage(periods.error)} /> : (
           <Table
             rowKey="id"
-            dataSource={periods.data ?? []}
+            dataSource={filteredPeriods}
             pagination={{ pageSize: 10 }}
             locale={{ emptyText: "Chưa có kỳ sản lượng" }}
             columns={[
@@ -259,13 +284,13 @@ function VolumeWorkspace() {
               {
                 title: "Hợp đồng",
                 dataIndex: "contractId",
-                render: (id: string) => contractMap[id] ?? id,
+                render: (_: string, row) => row.contractNumber ?? contractLabels[row.contractId] ?? contractNames[row.contractId] ?? row.contractId,
                 ellipsis: true,
               },
               {
                 title: "Khách hàng",
                 dataIndex: "customerId",
-                render: (id: string) => customerMap[id] ?? id,
+                render: (_: string, row) => row.customerName ?? customerLabels[row.customerId] ?? customerNames[row.customerId] ?? row.customerId,
                 ellipsis: true,
               },
               {
@@ -295,7 +320,7 @@ function CreatePeriod() {
   const activeContractsQuery = useActiveContracts();
   const [form] = Form.useForm<PeriodForm>();
 
-  const contractOptions = (activeContractsQuery.data && activeContractsQuery.data.length > 0)
+  const contractOptions = useMemo(() => (activeContractsQuery.data && activeContractsQuery.data.length > 0)
     ? activeContractsQuery.data.map((c) => ({
         contractId: c.contractId,
         contractNumber: c.contractNumber,
@@ -303,7 +328,15 @@ function CreatePeriod() {
         label: `${c.contractNumber} – ${c.customerName}`,
         defaultDates: [dayjs("2026-12-01"), dayjs("2026-12-31")] as [Dayjs, Dayjs],
       }))
-    : availableContracts;
+    : availableContracts, [activeContractsQuery.data]);
+
+  const fillContract = useCallback((item: (typeof contractOptions)[number]) => {
+    form.setFieldsValue({
+      contractId: item.contractId,
+      customerId: item.customerId,
+      dates: item.defaultDates,
+    });
+  }, [form]);
 
   useEffect(() => {
     if (initialContractId && contractOptions.length > 0) {
@@ -312,7 +345,7 @@ function CreatePeriod() {
         fillContract(match);
       }
     }
-  }, [initialContractId, activeContractsQuery.data]);
+  }, [initialContractId, contractOptions, fillContract]);
 
   const [extractedInfo, setExtractedInfo] = useState<{
     title: string;
@@ -320,14 +353,6 @@ function CreatePeriod() {
     dates: string;
     recordsCount: number;
   } | null>(null);
-
-  const fillContract = (item: (typeof contractOptions)[0]) => {
-    form.setFieldsValue({
-      contractId: item.contractId,
-      customerId: item.customerId,
-      dates: item.defaultDates,
-    });
-  };
 
   const applyParsedPdf = (parsed: ParsedPdfData, fileName: string) => {
     if (parsed.contractId) {
@@ -526,10 +551,14 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const { message, modal } = App.useApp();
   const period = useVolumePeriod(periodId);
   const canRecord = usePermission("Volume.Record");
+  const canImport = usePermission("Volume.Import");
   const canLock = usePermission("Volume.Lock");
   const canReopen = usePermission("Volume.ReopenPeriod");
   const canHold = usePermission("PaymentSheet.Submit");
   const batch = useBatchVolumeRecords(periodId);
+  const uploadImport = useUploadVolumeImport(periodId);
+  const commitImport = useCommitVolumeImport(periodId);
+  const discardImport = useDiscardVolumeImport(periodId);
   const confirm = useConfirmVolumeRecords(periodId);
   const summary = useVolumeSummary(periodId);
   const lock = useLockVolumePeriod(periodId);
@@ -561,6 +590,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const currentService = contractServices.find((item) => item.value === selectedServiceCode);
   const [holdForm] = Form.useForm<{ sheetId: string }>();
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [importBatch, setImportBatch] = useState<VolumeImportBatch | null>(null);
 
   if (period.isLoading) return <Spin />;
   if (period.isError || !period.data) {
@@ -574,6 +604,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const confirmPending = async () => {
     try {
       const result = await confirm.mutateAsync(pendingRecords.map((record) => record.id));
+      confirm.resetKey();
       message.success(`Đã xác nhận ${result.confirmed} bản ghi.`);
     } catch (error) {
       message.error(errorMessage(error));
@@ -593,6 +624,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
     };
     try {
       const result = await batch.mutateAsync([input]);
+      batch.resetKey();
       message.success(`Đã lưu: thêm ${result.inserted}, cập nhật ${result.updated}.`);
       recordForm.resetFields();
       recordForm.setFieldsValue({
@@ -614,6 +646,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
       onOk: async () => {
         try {
           await lock.mutateAsync();
+          lock.resetKey();
           message.success("Đã khóa kỳ sản lượng.");
         } catch (error) {
           message.error(errorMessage(error));
@@ -624,6 +657,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const doReopen = async (reason: string) => {
     try {
       await reopen.mutateAsync(reason);
+      reopen.resetKey();
       setReasonOpen(false);
       message.success("Đã mở lại kỳ sản lượng.");
     } catch (error) {
@@ -634,6 +668,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const submitHold = async (values: { sheetId: string }) => {
     try {
       await acquireHold.mutateAsync({ sheetId: values.sheetId, expectedLockSeq: data.lockSeq });
+      acquireHold.resetKey();
       holdForm.resetFields();
       message.success("Đã giữ kỳ cho bảng thanh toán.");
     } catch (error) {
@@ -644,7 +679,45 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const doRelease = async (sheetId: string) => {
     try {
       await releaseHold.mutateAsync(sheetId);
+      releaseHold.resetKey();
       message.success("Đã nhả giữ kỳ.");
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const uploadImportFile = async (file: File) => {
+    try {
+      const result = await uploadImport.mutateAsync(file);
+      uploadImport.resetKey();
+      setImportBatch(result);
+      message.success(result.status === "VALIDATED"
+        ? `Tệp hợp lệ: ${result.totalRows} dòng.`
+        : `Tệp có ${result.errorRows} dòng lỗi; xem chi tiết trước khi nhập.`);
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const commitImportBatch = async () => {
+    if (!importBatch) return;
+    try {
+      const result = await commitImport.mutateAsync(importBatch.id);
+      commitImport.resetKey();
+      setImportBatch({ ...importBatch, status: "COMMITTED", committedAt: new Date().toISOString() });
+      message.success(`Đã nhập ${result.inserted} dòng mới, cập nhật ${result.updated} dòng.`);
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
+
+  const discardImportBatch = async () => {
+    if (!importBatch) return;
+    try {
+      await discardImport.mutateAsync(importBatch.id);
+      discardImport.resetKey();
+      setImportBatch(null);
+      message.success("Đã hủy đợt nhập.");
     } catch (error) {
       message.error(errorMessage(error));
     }
@@ -777,6 +850,64 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           ]}
         />}
       </Card>
+      {canImport && editable && (
+        <Card title="Nhập sản lượng từ CSV / Excel" style={{ marginTop: 16 }}>
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Typography.Text type="secondary">
+              Chọn tệp .csv hoặc .xlsx tối đa 10 MB. Hệ thống kiểm tra toàn bộ dữ liệu trước; chỉ đợt hợp lệ mới được ghi vào kỳ.
+              Các dòng nhập sẽ ở trạng thái chờ đối soát.
+            </Typography.Text>
+            <Upload
+              accept=".csv,.xlsx"
+              maxCount={1}
+              showUploadList={false}
+              disabled={uploadImport.isPending}
+              beforeUpload={(file) => {
+                void uploadImportFile(file);
+                return false;
+              }}
+            >
+              <Button icon={<FileExcelOutlined />} loading={uploadImport.isPending}>Chọn tệp CSV / Excel</Button>
+            </Upload>
+            {importBatch && (
+              <Card size="small" type="inner" title={`Đợt nhập: ${importBatch.fileName}`}>
+                <Space direction="vertical" style={{ width: "100%" }}>
+                  <Typography.Text>
+                    Trạng thái: <Tag color={importBatch.status === "VALIDATED" ? "green" : importBatch.status === "FAILED" ? "error" : "default"}>{importBatch.status}</Tag>
+                    · {importBatch.totalRows} dòng · {importBatch.errorRows} lỗi
+                  </Typography.Text>
+                  {importBatch.errors.length > 0 && (
+                    <Table
+                      size="small"
+                      rowKey={(error) => `${error.row}:${error.field}`}
+                      pagination={{ pageSize: 5 }}
+                      dataSource={importBatch.errors}
+                      columns={[
+                        { title: "Dòng", dataIndex: "row", width: 70 },
+                        { title: "Cột", dataIndex: "field", width: 120 },
+                        { title: "Mã lỗi", dataIndex: "code", width: 180 },
+                        { title: "Chi tiết", dataIndex: "message" },
+                      ]}
+                    />
+                  )}
+                  <Space>
+                    {importBatch.status === "VALIDATED" && (
+                      <Button type="primary" loading={commitImport.isPending} onClick={() => void commitImportBatch()}>
+                        Ghi các dòng hợp lệ vào kỳ
+                      </Button>
+                    )}
+                    {importBatch.status === "VALIDATED" || importBatch.status === "FAILED" ? (
+                      <Button danger loading={discardImport.isPending} onClick={() => void discardImportBatch()}>
+                        Hủy đợt nhập
+                      </Button>
+                    ) : null}
+                  </Space>
+                </Space>
+              </Card>
+            )}
+          </Space>
+        </Card>
+      )}
       {canHold && (
         <Card title="Giữ kỳ cho bảng thanh toán (Bộ phận Kế toán / Billing)" style={{ marginTop: 16 }}>
           <Form form={holdForm} layout="inline" onFinish={submitHold}>
