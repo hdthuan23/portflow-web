@@ -38,7 +38,7 @@ function isTab(value: string | undefined): value is InboxTab {
 }
 
 export function InboxPage() {
-  const { me, hasPermission } = useSession();
+  const { me } = useSession();
   const isOperationsUser =
     me.roles.includes("OPERATIONS") || me.roles.includes("OPERATIONS_LEAD");
 
@@ -46,6 +46,11 @@ export function InboxPage() {
     return <VolumeOperationsDashboard />;
   }
 
+  return <WorkflowInboxView />;
+}
+
+function WorkflowInboxView() {
+  const { me, hasPermission } = useSession();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
   const canApprove = hasPermission("Workflow.Act");

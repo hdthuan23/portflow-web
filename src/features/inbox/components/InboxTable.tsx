@@ -39,7 +39,7 @@ export function InboxTable({ tab, items, total, page, size, loading, meId, empty
         }
       : {
           key: "status",
-          title: "Status",
+          title: "Trạng thái",
           width: 170,
           render: (_, item) => <StatusTag kind="WORKFLOW" status={item.status} />,
         },
@@ -100,6 +100,7 @@ export function InboxTable({ tab, items, total, page, size, loading, meId, empty
       columns={columns}
       dataSource={items}
       loading={loading}
+      scroll={{ x: "max-content" }}
       locale={{ emptyText: empty }}
       rowClassName={(item) =>
         `pf-clickable-row${tab === "SUBMITTED" && item.status === "REVISION_REQUESTED" ? " pf-inbox-row--revision" : ""}`

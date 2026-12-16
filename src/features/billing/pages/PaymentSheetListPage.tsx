@@ -44,6 +44,7 @@ export function PaymentSheetListPage() {
       <Table
         rowKey="id"
         loading={sheets.isFetching}
+        scroll={{ x: "max-content" }}
         dataSource={sheets.data?.items ?? []}
         pagination={{
           current: page + 1,

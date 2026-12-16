@@ -142,7 +142,7 @@ export function ActivateModal({ definition, currentActive, onClose }: Props) {
               />
             </div>
           ) : (
-            <Alert type="info" showIcon title="This document type has no active workflow yet." />
+            <Alert type="info" showIcon title="Loại hồ sơ này chưa có quy trình nào đang hiệu lực." />
           )}
           {valid && (
             <div>

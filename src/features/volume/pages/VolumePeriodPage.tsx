@@ -275,6 +275,7 @@ function VolumeWorkspace() {
         {periods.isError ? <Alert type="error" showIcon message="Không tải được danh sách kỳ" description={errorMessage(periods.error)} /> : (
           <Table
             rowKey="id"
+            scroll={{ x: "max-content" }}
             dataSource={filteredPeriods}
             pagination={{ pageSize: 10 }}
             locale={{ emptyText: "Chưa có kỳ sản lượng" }}
@@ -809,6 +810,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
               <Table
                 rowKey="id"
                 size="small"
+                scroll={{ x: "max-content" }}
                 dataSource={records}
                 pagination={{ pageSize: 10 }}
                 columns={[
@@ -842,6 +844,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           rowKey={(row) => `${row.serviceCode}:${row.uom}`}
           size="small"
           pagination={false}
+          scroll={{ x: "max-content" }}
           dataSource={summary.data?.services ?? []}
           columns={[
             { title: "Dịch vụ", dataIndex: "serviceCode" },
@@ -881,6 +884,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                       size="small"
                       rowKey={(error) => `${error.row}:${error.field}`}
                       pagination={{ pageSize: 5 }}
+                      scroll={{ x: "max-content" }}
                       dataSource={importBatch.errors}
                       columns={[
                         { title: "Dòng", dataIndex: "row", width: 70 },
@@ -911,8 +915,8 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
       {canHold && (
         <Card title="Giữ kỳ cho bảng thanh toán (Bộ phận Kế toán / Billing)" style={{ marginTop: 16 }}>
           <Form form={holdForm} layout="inline" onFinish={submitHold}>
-            <Form.Item name="sheetId" label="Sheet ID" rules={[{ required: true, message: "Nhập mã sheet" }]}>
-              <Input placeholder="UUID bảng thanh toán" style={{ width: 320 }} />
+            <Form.Item name="sheetId" label="Mã bảng thanh toán" rules={[{ required: true, message: "Nhập mã bảng thanh toán" }]}>
+              <Input placeholder="UUID bảng thanh toán" style={{ width: "100%", maxWidth: 320 }} />
             </Form.Item>
             <Button type="primary" htmlType="submit" loading={acquireHold.isPending} disabled={data.status !== "LOCKED"}>
               Giữ kỳ

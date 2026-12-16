@@ -150,6 +150,7 @@ export function ContractListPage() {
         <Table<ContractListItem>
           rowKey={(item) => item.contract.id}
           loading={query.isFetching}
+          scroll={{ x: "max-content" }}
           dataSource={query.data?.items ?? []}
           rowClassName="pf-clickable-row"
           onRow={(item) => ({ onClick: () => navigate(`/contracts/${item.contract.id}`) })}

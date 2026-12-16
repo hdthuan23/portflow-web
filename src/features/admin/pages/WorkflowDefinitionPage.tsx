@@ -16,7 +16,7 @@ export function WorkflowDefinitionPage() {
     return statusOf(definition.error) === 404 ? (
       <Result
         status="404"
-        title="Workflow definition not found"
+        title="Không tìm thấy quy trình phê duyệt"
         extra={<Link to="/admin/workflows">Về danh sách quy trình</Link>}
       />
     ) : (

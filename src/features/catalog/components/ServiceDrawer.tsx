@@ -37,7 +37,7 @@ export function ServiceDrawer({ service, defaultGroupCode, onClose }: Props) {
       form.setFields([
         {
           name: "uom",
-          errors: ["Used in a price list – to change the unit of measure, create a new service"],
+          errors: ["Đang được dùng trong bảng giá – để đổi đơn vị tính, vui lòng tạo dịch vụ mới"],
         },
       ]);
     } else if (code === "PRC_SERVICE_CODE_DUPLICATE") {
@@ -57,7 +57,7 @@ export function ServiceDrawer({ service, defaultGroupCode, onClose }: Props) {
       mandatoryDefault: values.mandatoryDefault,
     };
     const onSuccess = () => {
-      message.success(editing ? `Updated ${input.code}` : `Added service ${input.code}`);
+      message.success(editing ? `Đã cập nhật ${input.code}` : `Đã thêm dịch vụ ${input.code}`);
       onClose();
     };
     if (service) update.mutate({ id: service.id, input }, { onSuccess, onError });
@@ -98,10 +98,10 @@ export function ServiceDrawer({ service, defaultGroupCode, onClose }: Props) {
           label="Mã dịch vụ"
           normalize={(value: string) => value?.toUpperCase().replace(/\s/g, "")}
           rules={[
-            { required: true, message: "Enter a service code" },
+            { required: true, message: "Nhập mã dịch vụ" },
             {
               pattern: CODE_PATTERN,
-              message: "Use uppercase letters, digits, '_' or '-' (2–40 characters)",
+              message: "Chỉ dùng chữ hoa, số, '_' hoặc '-' (2–40 ký tự)",
             },
           ]}
         >
@@ -110,14 +110,14 @@ export function ServiceDrawer({ service, defaultGroupCode, onClose }: Props) {
         <Form.Item
           name="name"
           label="Tên"
-          rules={[{ required: true, whitespace: true, message: "Enter a service name" }]}
+          rules={[{ required: true, whitespace: true, message: "Nhập tên dịch vụ" }]}
         >
           <Input maxLength={255} placeholder="VD: Lưu bãi hàng quá khổ/ngày" />
         </Form.Item>
         <Form.Item
           name="groupCode"
           label="Nhóm"
-          rules={[{ required: true, message: "Select a group" }]}
+          rules={[{ required: true, message: "Chọn nhóm dịch vụ" }]}
         >
           <Select
             disabled={editing}
@@ -129,14 +129,14 @@ export function ServiceDrawer({ service, defaultGroupCode, onClose }: Props) {
         <Form.Item
           name="uom"
           label="Đơn vị tính"
-          rules={[{ required: true, message: "Select a unit of measure" }]}
+          rules={[{ required: true, message: "Chọn đơn vị tính" }]}
         >
-          <Select options={UOM_OPTIONS} placeholder="Select a unit of measure" />
+          <Select options={UOM_OPTIONS} placeholder="Chọn đơn vị tính" />
         </Form.Item>
         <Form.Item
           name="taxPercent"
           label="Thuế suất"
-          rules={[{ required: true, message: "Enter a tax rate" }]}
+          rules={[{ required: true, message: "Nhập thuế suất" }]}
         >
           <InputNumber min={0} max={99.99} precision={2} suffix="%" style={{ width: 160 }} />
         </Form.Item>

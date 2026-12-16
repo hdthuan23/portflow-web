@@ -28,7 +28,7 @@ export function GroupModal({ onClose }: { onClose(): void }) {
             { code: values.code.trim().toUpperCase(), name: values.name.trim() },
             {
               onSuccess: (group) => {
-                message.success(`Added group ${group.name}`);
+                message.success(`Đã thêm nhóm ${group.name}`);
                 onClose();
               },
               onError: (error) => {
@@ -47,10 +47,10 @@ export function GroupModal({ onClose }: { onClose(): void }) {
           label="Mã nhóm"
           normalize={(value: string) => value?.toUpperCase().replace(/\s/g, "")}
           rules={[
-            { required: true, message: "Enter a group code" },
+            { required: true, message: "Nhập mã nhóm" },
             {
               pattern: /^[A-Z0-9_]{2,40}$/,
-              message: "Use uppercase letters, digits or '_' (2–40 characters)",
+              message: "Chỉ dùng chữ hoa, số hoặc dấu '_' (2–40 ký tự)",
             },
           ]}
         >
@@ -59,7 +59,7 @@ export function GroupModal({ onClose }: { onClose(): void }) {
         <Form.Item
           name="name"
           label="Tên nhóm"
-          rules={[{ required: true, whitespace: true, message: "Enter a group name" }]}
+          rules={[{ required: true, whitespace: true, message: "Nhập tên nhóm" }]}
         >
           <Input maxLength={255} />
         </Form.Item>

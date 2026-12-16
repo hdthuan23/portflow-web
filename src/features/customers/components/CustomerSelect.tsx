@@ -28,7 +28,7 @@ export function CustomerSelect({ activeOnly = true, ...props }: Props) {
       showSearch={{ filterOption: false, onSearch: setQ }}
       placeholder="Tìm theo tên, mã KH hoặc MST"
       loading={query.isFetching}
-      notFoundContent={query.isFetching ? "Searching…" : "No matching customers"}
+      notFoundContent={query.isFetching ? "Đang tìm…" : "Không tìm thấy khách hàng phù hợp"}
       options={query.data?.items.map((item) => ({
         value: item.id,
         label: `${item.code} · ${item.name} · ${item.taxCode}`,

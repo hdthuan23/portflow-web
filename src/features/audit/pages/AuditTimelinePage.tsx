@@ -52,14 +52,25 @@ export function AuditTimelinePage() {
   const isVolumePeriod = documentType === "VOLUME_PERIOD" && !!documentId;
   const periodQuery = useVolumePeriod(isVolumePeriod ? documentId : undefined);
   const contractsQuery = useActiveContracts(isVolumePeriod && session.hasPermission("Volume.Read"));
-  const contractDocumentPath =
-    documentId && session.hasPermission("Contract.Read")
-      ? documentType === "CONTRACT"
-        ? `/contracts/${documentId}`
-        : documentType === "ADDENDUM"
-          ? `/addenda/${documentId}`
-          : undefined
-      : undefined;
+  const backLink = (() => {
+    if (!documentId) return undefined;
+    if (documentType === "CONTRACT" && session.hasPermission("Contract.Read")) {
+      return { to: `/contracts/${documentId}`, label: "Về chi tiết hợp đồng" };
+    }
+    if (documentType === "ADDENDUM" && session.hasPermission("Contract.Read")) {
+      return { to: `/addenda/${documentId}`, label: "Về chi tiết phụ lục" };
+    }
+    if (documentType === "CUSTOMER" && session.hasPermission("Customer.Read")) {
+      return { to: `/customers/${documentId}`, label: "Về chi tiết khách hàng" };
+    }
+    if (documentType === "PRICE_LIST" && session.hasPermission("PriceList.Read")) {
+      return { to: `/pricing/${documentId}`, label: "Về chi tiết bảng giá" };
+    }
+    if (documentType === "PAYMENT_SHEET" && session.hasPermission("PaymentSheet.Read")) {
+      return { to: `/billing/${documentId}`, label: "Về bảng thanh toán" };
+    }
+    return undefined;
+  })();
 
   const [page, setPage] = useState(1);
   const timeline = useAuditTimeline(documentType, documentId, page, 50);
@@ -90,10 +101,12 @@ export function AuditTimelinePage() {
         title={`Nhật ký theo dõi: ${documentName}`}
         subtitle={`Mã hồ sơ: ${documentId ?? "—"}`}
         extra={
-          <Space>
-            {canVerify && <Button onClick={() => setVerifyOpen(true)}>Xác minh toàn vẹn chuỗi (Admin)</Button>}
-            {contractDocumentPath && (
-              <Link to={contractDocumentPath}>Về chi tiết hồ sơ</Link>
+          <Space wrap>
+            {canVerify && <Button onClick={() => setVerifyOpen(true)}>Kiểm tra toàn vẹn nhật ký</Button>}
+            {backLink && (
+              <Link to={backLink.to}>
+                <Button>{backLink.label}</Button>
+              </Link>
             )}
             {isVolumePeriod && (
               <Link to={`/volume?periodId=${encodeURIComponent(documentId!)}`}>
@@ -212,7 +225,13 @@ function AuditDetailDrawer({ id, onClose }: { id: number | undefined; onClose: (
   const isAdmin = session.hasPermission("System.Admin");
 
   return (
-    <Drawer open={id !== undefined} onClose={onClose} title="Chi tiết nhật ký hoạt động" width={680}>
+    <Drawer
+      open={id !== undefined}
+      onClose={onClose}
+      title="Chi tiết nhật ký hoạt động"
+      width={680}
+      styles={{ wrapper: { maxWidth: "100vw" } }}
+    >
       {query.isLoading && <Card loading />}
       {query.isError && <Alert type="error" message={errorMessage(query.error)} />}
       {query.data && <AuditEntryDetails entry={query.data} showTechnicalDetails={isAdmin} />}
@@ -223,7 +242,12 @@ function AuditDetailDrawer({ id, onClose }: { id: number | undefined; onClose: (
 export function AuditEntryDetails({ entry, showTechnicalDetails = false }: { entry: AuditEntry; showTechnicalDetails?: boolean }) {
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Descriptions column={1} size="small" bordered>
+      <Descriptions
+        column={1}
+        size="small"
+        bordered
+        styles={{ label: { width: 170 }, content: { overflowWrap: "anywhere", wordBreak: "break-word" } }}
+      >
         <Descriptions.Item label="Phân loại">
           <Tag color={auditKindColor(entry.kind)}>{auditKindLabel(entry.kind)}</Tag>
         </Descriptions.Item>
@@ -245,10 +269,14 @@ export function AuditEntryDetails({ entry, showTechnicalDetails = false }: { ent
         {showTechnicalDetails && (
           <>
             <Descriptions.Item label="Mã băm hiện tại (Hash)">
-              <Typography.Text code copyable>{entry.hash}</Typography.Text>
+              <Typography.Text code copyable style={{ wordBreak: "break-all" }}>
+                {entry.hash}
+              </Typography.Text>
             </Descriptions.Item>
             <Descriptions.Item label="Mã băm trước đó (Prev Hash)">
-              <Typography.Text code copyable>{entry.prevHash}</Typography.Text>
+              <Typography.Text code copyable style={{ wordBreak: "break-all" }}>
+                {entry.prevHash}
+              </Typography.Text>
             </Descriptions.Item>
           </>
         )}
@@ -296,20 +324,35 @@ function ChangeDiffView({ before, after }: { before: unknown; after: unknown }) 
       <Table
         size="small"
         pagination={false}
+        tableLayout="fixed"
+        scroll={{ x: true }}
         dataSource={diffData}
         rowKey="key"
         columns={[
-          { title: "Thông tin", dataIndex: "field", width: "30%" },
+          { title: "Thông tin", dataIndex: "field", width: "26%" },
           {
             title: "Trước khi thay đổi",
             dataIndex: "valBefore",
-            render: (v) => <Typography.Text type="secondary">{v}</Typography.Text>,
+            width: "37%",
+            render: (v) => (
+              <Typography.Text type="secondary" style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                {v}
+              </Typography.Text>
+            ),
           },
           {
             title: "Sau khi thay đổi",
             dataIndex: "valAfter",
+            width: "37%",
             render: (v, r) => (
-              <Typography.Text strong={r.isDifferent} style={{ color: r.isDifferent ? "#1890ff" : undefined }}>
+              <Typography.Text
+                strong={r.isDifferent}
+                style={{
+                  color: r.isDifferent ? "#1890ff" : undefined,
+                  overflowWrap: "anywhere",
+                  wordBreak: "break-word",
+                }}
+              >
                 {v}
               </Typography.Text>
             ),
@@ -330,8 +373,17 @@ export function VerifyDrawer({ open, onClose }: { open: boolean; onClose: () => 
     });
   };
   return (
-    <Drawer open={open} onClose={onClose} title="Xác minh hash-chain" width={520}>
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title="Kiểm tra toàn vẹn nhật ký (Hash-chain)"
+      width={520}
+      styles={{ wrapper: { maxWidth: "100vw" } }}
+    >
       <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+        <Typography.Text type="secondary">
+          Kiểm tra dữ liệu nhật ký trong khoảng thời gian đã chọn có bị chỉnh sửa trái phép hay không.
+        </Typography.Text>
         <DatePicker.RangePicker
           value={dates}
           onChange={(value) => {
@@ -340,13 +392,13 @@ export function VerifyDrawer({ open, onClose }: { open: boolean; onClose: () => 
           disabledDate={(date) => date.isAfter(dayjs(), "day") || date.isBefore(dayjs().subtract(31, "day"), "day")}
           style={{ width: "100%" }}
         />
-        <Button type="primary" onClick={submit} loading={verify.isPending}>Xác minh</Button>
-        {verify.isError && <Alert type="error" showIcon message="Không thể xác minh chuỗi" description={errorMessage(verify.error)} />}
+        <Button type="primary" onClick={submit} loading={verify.isPending}>Kiểm tra ngay</Button>
+        {verify.isError && <Alert type="error" showIcon message="Không thể kiểm tra toàn vẹn nhật ký" description={errorMessage(verify.error)} />}
         {verify.data && (
           <Alert
             type={verify.data.valid ? "success" : "error"}
             showIcon
-            message={verify.data.valid ? "Chuỗi nhật ký hợp lệ (toàn vẹn)" : "Phát hiện lỗi toàn vẹn"}
+            message={verify.data.valid ? "Nhật ký toàn vẹn, không phát hiện chỉnh sửa trái phép" : "Phát hiện lỗi toàn vẹn dữ liệu"}
             description={
               verify.data.valid
                 ? `Đã kiểm tra ${verify.data.checkedCount} bản ghi.`

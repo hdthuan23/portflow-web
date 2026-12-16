@@ -61,11 +61,11 @@ export function AuditSearchPage() {
     <>
       <PageHeader
         title="Tra cứu nhật ký"
-        subtitle="Lọc theo đối tượng, người thực hiện, hành động, mã tương quan và thời gian."
+        subtitle="Lọc theo đối tượng, người thực hiện, hành động, mã truy vết và thời gian."
         extra={
           canVerify && (
             <Button onClick={() => setVerifyOpen(true)}>
-              Xác minh toàn vẹn chuỗi (Admin)
+              Kiểm tra toàn vẹn nhật ký
             </Button>
           )
         }
@@ -74,6 +74,7 @@ export function AuditSearchPage() {
         <Form
           form={form}
           layout="inline"
+          style={{ rowGap: 12 }}
           onFinish={(values) => {
             const { dates, ...filters } = values;
             const next: AuditSearchParams = { ...filters, page: 1, size: 50 };
@@ -92,7 +93,7 @@ export function AuditSearchPage() {
           <Form.Item name="action" label="Hành động">
             <Select allowClear showSearch optionFilterProp="label" options={auditActionOptions} placeholder="Chọn hành động" style={{ width: 260 }} />
           </Form.Item>
-          <Form.Item name="correlationId" label="Mã tương quan"><Input /></Form.Item>
+          <Form.Item name="correlationId" label="Mã truy vết"><Input placeholder="Correlation ID" /></Form.Item>
           <Form.Item name="dates" label="Khoảng thời gian" rules={[{ required: false }]}>
             <DatePicker.RangePicker />
           </Form.Item>
@@ -119,6 +120,7 @@ export function AuditSearchPage() {
           rowKey="id"
           loading={query.isLoading}
           dataSource={query.data?.items ?? []}
+          scroll={{ x: "max-content" }}
           pagination={{
             current: query.data?.page ?? 1,
             pageSize: query.data?.size ?? 50,
@@ -156,7 +158,13 @@ export function AuditSearchPage() {
           ]}
         />
       </Card>
-      <Drawer open={!!selected} onClose={() => setSelected(undefined)} title={`Chi tiết nhật ký #${selected?.id ?? ""}`} width={680}>
+      <Drawer
+        open={!!selected}
+        onClose={() => setSelected(undefined)}
+        title={`Chi tiết nhật ký #${selected?.id ?? ""}`}
+        width={680}
+        styles={{ wrapper: { maxWidth: "100vw" } }}
+      >
         {selected && <AuditEntryDetails entry={selected} showTechnicalDetails />}
       </Drawer>
       {canVerify && <VerifyDrawer open={verifyOpen} onClose={() => setVerifyOpen(false)} />}

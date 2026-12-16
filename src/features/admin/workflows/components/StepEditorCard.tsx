@@ -119,7 +119,7 @@ export function StepEditorCard({
                 onClick={onDuplicate}
               />
             </Tooltip>
-            <Tooltip title={total <= 1 ? "At least 1 step is required" : "Delete step"}>
+            <Tooltip title={total <= 1 ? "Cần ít nhất 1 bước phê duyệt" : "Xóa bước"}>
               <Button
                 type="text"
                 size="small"

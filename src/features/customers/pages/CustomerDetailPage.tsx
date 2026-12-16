@@ -20,6 +20,7 @@ import {
   BankOutlined,
   EditOutlined,
   FileAddOutlined,
+  HistoryOutlined,
   MoreOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
@@ -270,6 +271,7 @@ export function CustomerDetailPage() {
   const customer = query.data;
   const actions = customerActions(customer, hasPermission, me);
   const canCreateContract = hasPermission("Contract.Create");
+  const canReadAudit = hasPermission("Audit.Read") || hasPermission("Audit.ReadAll");
   const primary = customer.contacts.find((contact) => contact.primary);
 
   const menuItems = [
@@ -378,6 +380,11 @@ export function CustomerDetailPage() {
           </div>
         </div>
         <div className="cus-detail-actions">
+          {canReadAudit && (
+            <Link to={`/audit/CUSTOMER/${customer.id}`}>
+              <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
+            </Link>
+          )}
           {canCreateContract && (
             <Tooltip
               title={

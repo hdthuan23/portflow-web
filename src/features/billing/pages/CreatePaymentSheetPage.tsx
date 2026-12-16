@@ -76,6 +76,7 @@ export function CreatePaymentSheetPage() {
           <Table
             rowKey="id"
             pagination={false}
+            scroll={{ x: "max-content" }}
             dataSource={created.lines}
             columns={[
               { title: "Dịch vụ", dataIndex: "serviceNameSnapshot" },
@@ -178,6 +179,7 @@ export function CreatePaymentSheetPage() {
               <Table
                 rowKey={(row) => `${row.serviceCode}-${row.segmentFrom}-${row.segmentTo}`}
                 pagination={false}
+                scroll={{ x: "max-content" }}
                 dataSource={volumeRows}
                 columns={[
                   {

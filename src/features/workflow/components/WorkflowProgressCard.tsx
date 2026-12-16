@@ -114,13 +114,13 @@ function StepDetail({ step, instance }: { step: StepView; instance: InstanceView
   if (step.state === "REMAINING") {
     return (
       <Typography.Text type="secondary" style={secondary}>
-        {step.assigneeHint ? `Suggested: ${step.assigneeHint}` : "Not reached yet"}
+        {step.assigneeHint ? `Dự kiến: ${step.assigneeHint}` : "Chưa đến lượt"}
       </Typography.Text>
     );
   }
   return (
     <Typography.Text type="secondary" style={secondary}>
-      {step.state === "CANCELLED" ? "Đã hủy" : "Not reached"}
+      {step.state === "CANCELLED" ? "Đã hủy" : "Chưa đến lượt"}
     </Typography.Text>
   );
 }

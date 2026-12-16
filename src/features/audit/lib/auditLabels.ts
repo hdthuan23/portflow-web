@@ -73,6 +73,11 @@ const actionLabels: Record<string, string> = {
   SERVICE_CREATED: "Tạo dịch vụ",
   SERVICE_UPDATED: "Cập nhật dịch vụ",
   SERVICE_DEACTIVATED: "Ngưng sử dụng dịch vụ",
+  // Khách hàng
+  CUSTOMER_CREATED: "Tạo khách hàng",
+  CUSTOMER_UPDATED: "Cập nhật khách hàng",
+  CUSTOMER_SUSPENDED: "Tạm ngưng khách hàng",
+  CUSTOMER_REACTIVATED: "Kích hoạt lại khách hàng",
   // Chung, Workflow & Bảo mật
   ATTEMPT_DENIED: "Truy cập bị từ chối",
   ENTITY_UPDATE: "Cập nhật thông tin",

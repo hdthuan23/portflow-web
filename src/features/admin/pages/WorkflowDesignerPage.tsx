@@ -54,7 +54,7 @@ export function WorkflowDesignerPage() {
       ?.versions.find((v) => v.status === "DRAFT");
     if (!draft) return proceed();
     modal.confirm({
-      title: `This document type already has a draft v${draft.version}`,
+      title: `Loại hồ sơ này đã có bản nháp v${draft.version}`,
       content: "Mở bản nháp đó thay vì tạo thêm?",
       okText: "Mở bản nháp",
       cancelText: "Vẫn tạo mới",

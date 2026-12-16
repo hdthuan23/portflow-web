@@ -142,6 +142,7 @@ const EXTRA_TITLES: { path: string; label: string; icon: ReactNode }[] = [
   { path: "/account", label: "Thông tin tài khoản", icon: <ProfileOutlined /> },
   { path: "/review", label: "Duyệt hồ sơ", icon: <InboxOutlined /> },
   { path: "/addenda", label: "Phụ lục", icon: <FileTextOutlined /> },
+  { path: "/audit", label: "Nhật ký theo dõi", icon: <AuditOutlined /> },
 ];
 
 export function visibleNavigation(
