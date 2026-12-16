@@ -75,6 +75,8 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
   const [params, setParams] = useSearchParams();
   const canReadCustomer = usePermission("Customer.Read");
   const canReadSigning = usePermission("ESign.Read");
+  const auditRead = usePermission("Audit.Read");
+  const auditReadAll = usePermission("Audit.ReadAll");
   const history = useContractHistory(contract.id);
   const addenda = useAddenda(contract.id);
   const services = useServices();
@@ -122,7 +124,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
             .map((person) => person.fullName)
             .join(", ");
           message.success(
-            holder ? `Submitted for approval – waiting for ${holder}` : "Submitted for approval",
+            holder ? `Đã gửi duyệt, đang chờ ${holder}` : "Đã gửi duyệt",
           );
         } catch (error) {
           message.error(errorMessage(error));
@@ -136,7 +138,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
 
   const doClone = () =>
     modal.confirm({
-      title: "Duplicate as a new contract?",
+      title: "Nhân bản thành hợp đồng mới?",
       content:
         "Hợp đồng mới ở trạng thái Nháp, số mới, giữ liên kết tới hợp đồng này (CTR-04). Tệp đính kèm không được chép.",
       okText: "Nhân bản",
@@ -145,7 +147,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
         clone.reset();
         try {
           const copy = await clone.mutateAsync(contract.id);
-          message.success(`Created ${copy.number}`);
+          message.success(`Đã tạo ${copy.number}`);
           navigate(`/contracts/${copy.id}/edit`);
         } catch (error) {
           message.error(errorMessage(error));
@@ -155,7 +157,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
 
   const doDelete = () =>
     modal.confirm({
-      title: `Delete draft ${contract.number}?`,
+      title: `Xóa bản nháp ${contract.number}?`,
       content: "Không khôi phục được.",
       okText: "Xóa",
       okButtonProps: { danger: true },
@@ -163,7 +165,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
       onOk: async () => {
         try {
           await remove.mutateAsync(contract.id);
-          message.success("Draft contract deleted");
+          message.success("Đã xóa hợp đồng nháp");
           navigate("/contracts");
         } catch (error) {
           message.error(errorMessage(error));
@@ -261,7 +263,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
             <Link to={`/customers/${contract.customerId}`}>
               {contract.customerName ?? "Khách hàng"}
             </Link>{" "}
-            · rev {contract.revision}
+            · lần gửi {contract.revision}
             {contract.supersedesContractId && (
               <>
                 {" "}
@@ -275,6 +277,9 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
           <>
             {primary}
             <PdfPreviewButton load={() => fetchContractPdf(contract.id)} />
+            {(auditRead || auditReadAll) && (
+              <Link to={`/audit/CONTRACT/${contract.id}`}>Nhật ký Audit</Link>
+            )}
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
                 <Button icon={<MoreOutlined />} aria-label="Thêm thao tác">
@@ -343,7 +348,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                           "Không cần ký"
                         )}
                       </Descriptions.Item>
-                      <Descriptions.Item label="Approved">
+                      <Descriptions.Item label="Duyệt lúc">
                         <DateTimeText value={contract.approvedAt} />
                       </Descriptions.Item>
                       <Descriptions.Item label="Có hiệu lực lúc">
@@ -447,7 +452,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
 
       <ReasonModal
         open={cancelOpen}
-        title={`Cancel contract ${contract.number}`}
+        title={`Hủy hợp đồng ${contract.number}`}
         danger
         okText="Hủy hợp đồng"
         minLength={["APPROVED", "ACTIVE"].includes(contract.status) ? 10 : 1}
@@ -458,7 +463,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
           cancel.reset();
           try {
             await cancel.mutateAsync({ id: contract.id, reason });
-            message.success("Contract cancelled");
+            message.success("Đã hủy hợp đồng");
             setCancelOpen(false);
           } catch (error) {
             message.error(errorMessage(error));
@@ -476,7 +481,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
         onOk={async () => {
           try {
             await patchTitle.mutateAsync({ id: contract.id, title: newTitle.trim() });
-            message.success("Title updated");
+            message.success("Đã cập nhật tiêu đề");
             setTitleOpen(false);
           } catch (error) {
             message.error(errorMessage(error));

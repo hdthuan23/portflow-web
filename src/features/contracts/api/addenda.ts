@@ -48,6 +48,7 @@ export interface AddendumResponse {
 
   attachments?: AttachmentRef[];
   allowedActions?: AddendumAction[];
+  submitBlock?: { errorCode: string; detail: string } | null;
 }
 
 export interface AddendumRequest {

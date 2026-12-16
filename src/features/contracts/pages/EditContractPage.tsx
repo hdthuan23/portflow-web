@@ -20,7 +20,7 @@ export function EditContractPage() {
   useEffect(() => {
     if (query.data && !editable)
       message.warning(
-        "A contract can only be edited when it is a Draft or has a revision requested.",
+        "Chỉ được sửa hợp đồng đang nháp hoặc được yêu cầu sửa.",
       );
   }, [query.data, editable, message]);
 

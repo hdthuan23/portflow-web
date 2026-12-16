@@ -64,14 +64,14 @@ export function ReasonModal({
           label="Lý do"
           rules={[
             ...(required
-              ? [{ required: true, whitespace: true, message: "Please enter a reason" }]
+              ? [{ required: true, whitespace: true, message: "Vui lòng nhập lý do." }]
               : []),
             ...(minLength > 1
               ? [
                   {
                     min: minLength,
                     transform: (value: string | undefined) => value?.trim(),
-                    message: `At least ${minLength} characters`,
+                    message: `Nhập ít nhất ${minLength} ký tự.`,
                   },
                 ]
               : []),

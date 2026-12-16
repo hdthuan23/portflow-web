@@ -119,7 +119,7 @@ describe("ContractDetailPage – nút theo allowedActions", () => {
     });
 
     const banner = await screen.findByTestId("banner-expiring");
-    expect(within(banner).getByText(/25 days left/)).toBeInTheDocument();
+    expect(within(banner).getByText(/còn 25 ngày/)).toBeInTheDocument();
     expect(within(banner).getByRole("button", { name: "Tạo phụ lục gia hạn" })).toBeInTheDocument();
   });
 });
@@ -193,7 +193,7 @@ describe("AddendumDrawer – cửa sổ gia hạn CTR-X1", () => {
     const card = await screen.findByRole("radio", { name: "Gia hạn" });
     expect(card).toHaveAttribute("aria-disabled", "true");
     expect(
-      within(card).getByText(/Extension is only allowed when ≤ 90 days remain/),
+      within(card).getByText(/Chỉ gia hạn khi hợp đồng còn tối đa 90 ngày/),
     ).toBeInTheDocument();
   });
 
@@ -231,7 +231,7 @@ describe("F04 compatibility regressions", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "  short       ");
     await userEvent.click(within(dialog).getByRole("button", { name: "Hủy hợp đồng" }));
-    expect(await screen.findByText("At least 10 characters")).toBeInTheDocument();
+    expect(await screen.findByText("Nhập ít nhất 10 ký tự.")).toBeInTheDocument();
     expect(api.cancelContract).not.toHaveBeenCalled();
   });
 

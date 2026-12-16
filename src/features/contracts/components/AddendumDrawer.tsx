@@ -306,7 +306,7 @@ function ContentStep({
         name="effectiveFrom"
         label="Ngày hiệu lực"
         rules={[
-          { required: true, message: "Select an effective date" },
+          { required: true, message: "Chọn ngày hiệu lực" },
           {
             validator: (_, value: Dayjs | undefined) => {
               const error = value && dateError(value.format("YYYY-MM-DD"));
@@ -318,7 +318,7 @@ function ContentStep({
           effectiveFrom
             ? effectiveFrom.format("YYYY-MM-DD") <= todayIso()
               ? "Phải được duyệt cuối trong ngày hiệu lực; nếu ngày đã qua cần yêu cầu sửa và gửi lại."
-              : `Will be applied automatically on ${effectiveFrom.format("DD/MM/YYYY")}.`
+              : `Hệ thống sẽ tự áp dụng vào ngày ${effectiveFrom.format("DD/MM/YYYY")} nếu đã được duyệt.`
             : undefined
         }
       >
@@ -340,7 +340,7 @@ function ContentStep({
             label="Ngày kết thúc mới"
             dependencies={["effectiveFrom"]}
             rules={[
-              { required: true, message: "Select a new end date" },
+              { required: true, message: "Chọn ngày kết thúc mới" },
               {
                 validator: (_, value: Dayjs | undefined) => {
                   const error =
@@ -404,8 +404,8 @@ function ContentStep({
               name="paymentDays"
               label="Số ngày thanh toán"
               rules={[
-                { required: true, message: "Enter a number of days" },
-                { type: "number", min: 0, max: 365, message: "Must be between 0 and 365" },
+                { required: true, message: "Nhập số ngày thanh toán" },
+                { type: "number", min: 0, max: 365, message: "Số ngày phải từ 0 đến 365" },
               ]}
             >
               <InputNumber
@@ -419,7 +419,7 @@ function ContentStep({
             <Form.Item
               name="paymentMethod"
               label="Phương thức"
-              rules={[{ required: true, whitespace: true, message: "Select a method" }]}
+              rules={[{ required: true, whitespace: true, message: "Chọn phương thức thanh toán" }]}
             >
               <AutoComplete options={PAYMENT_METHODS} aria-label="Phương thức" />
             </Form.Item>
@@ -449,7 +449,7 @@ function ContentStep({
                   (value) => value !== null && value !== undefined,
                 )
                   ? Promise.resolve()
-                  : Promise.reject(new Error("Enter a new unit price for at least one service")),
+                  : Promise.reject(new Error("Nhập đơn giá mới cho ít nhất một dịch vụ")),
             },
           ]}
         >
@@ -492,9 +492,12 @@ function ContentStep({
                 title: "Đơn giá mới",
                 key: "next",
                 render: (_: unknown, line: { serviceCode: string }) => (
-                  <Form.Item name={["prices", line.serviceCode]} noStyle>
+                  <Form.Item
+                    name={["prices", line.serviceCode]}
+                    style={{ marginBottom: 0 }}
+                    rules={[{ type: "number", min: 0, message: "Đơn giá không được âm." }]}
+                  >
                     <InputNumber
-                      min={0}
                       precision={2}
                       style={{ width: 150 }}
                       aria-label={`Đơn giá mới ${line.serviceCode}`}
@@ -535,7 +538,7 @@ function ContentStep({
               validator: () =>
                 added.length
                   ? Promise.resolve()
-                  : Promise.reject(new Error("Select at least one service")),
+                  : Promise.reject(new Error("Chọn ít nhất một dịch vụ")),
             },
           ]}
         >
@@ -657,7 +660,7 @@ function ReviewStep({
 
   const saveDraft = async () => {
     const result = await save();
-    if (result) finish(result.id, `Draft saved: ${result.number}`);
+    if (result) finish(result.id, `Đã lưu nháp ${result.number}`);
   };
 
   const saveAndSubmit = async () => {
@@ -667,7 +670,9 @@ function ReviewStep({
     const id = result.id;
     if (!result.allowedActions?.includes("SUBMIT")) {
       message.warning(
-        "Đã lưu nháp. Hồ sơ hiện chưa đủ điều kiện gửi duyệt; mở bản nháp để kiểm tra nội dung, tệp và cấu hình.",
+        result.submitBlock
+          ? `Đã lưu nháp. ${result.submitBlock.detail}`
+          : "Đã lưu nháp. Hồ sơ hiện chưa đủ điều kiện gửi duyệt; mở bản nháp để kiểm tra nội dung, tệp và cấu hình.",
       );
       return;
     }
@@ -680,8 +685,8 @@ function ReviewStep({
       finish(
         id,
         holder
-          ? `Submitted for approval – waiting for ${holder}`
-          : "Addendum submitted for approval",
+          ? `Đã gửi duyệt, đang chờ ${holder}`
+          : "Đã gửi duyệt phụ lục",
       );
     } catch (error) {
       invalidate(id, contract.id);

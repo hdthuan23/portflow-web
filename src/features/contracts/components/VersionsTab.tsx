@@ -20,7 +20,7 @@ export function VersionsTab({ contractId }: { contractId: string }) {
   if (versions.isError) return <Alert type="error" showIcon title={errorMessage(versions.error)} />;
   if (list.length === 0) {
     return (
-      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Not submitted for approval yet." />
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Hợp đồng chưa được gửi duyệt." />
     );
   }
   const options = list.map((version) => ({
@@ -37,7 +37,7 @@ export function VersionsTab({ contractId }: { contractId: string }) {
         dataSource={list}
         style={{ marginBottom: 16 }}
         columns={[
-          { title: "Revision", dataIndex: "revision", render: (value: number) => `rev ${value}` },
+          { title: "Lần gửi", dataIndex: "revision", render: (value: number) => `Lần ${value}` },
           {
             title: "Ngày gửi",
             dataIndex: "submittedAt",

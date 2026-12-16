@@ -51,7 +51,15 @@ export function AuditTimelinePage() {
   // Lấy dữ liệu kỳ sản lượng nếu xem audit kỳ
   const isVolumePeriod = documentType === "VOLUME_PERIOD" && !!documentId;
   const periodQuery = useVolumePeriod(isVolumePeriod ? documentId : undefined);
-  const contractsQuery = useActiveContracts();
+  const contractsQuery = useActiveContracts(isVolumePeriod && session.hasPermission("Volume.Read"));
+  const contractDocumentPath =
+    documentId && session.hasPermission("Contract.Read")
+      ? documentType === "CONTRACT"
+        ? `/contracts/${documentId}`
+        : documentType === "ADDENDUM"
+          ? `/addenda/${documentId}`
+          : undefined
+      : undefined;
 
   const [page, setPage] = useState(1);
   const timeline = useAuditTimeline(documentType, documentId, page, 50);
@@ -84,6 +92,9 @@ export function AuditTimelinePage() {
         extra={
           <Space>
             {canVerify && <Button onClick={() => setVerifyOpen(true)}>Xác minh toàn vẹn chuỗi (Admin)</Button>}
+            {contractDocumentPath && (
+              <Link to={contractDocumentPath}>Về chi tiết hồ sơ</Link>
+            )}
             {isVolumePeriod && (
               <Link to={`/volume?periodId=${encodeURIComponent(documentId!)}`}>
                 <Button type="primary">Về kỳ sản lượng</Button>

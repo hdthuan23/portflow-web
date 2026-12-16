@@ -16,7 +16,7 @@ export function LoadErrorResult({
   return (
     <Result
       status={notFound ? "404" : "error"}
-      title={notFound ? "Not found" : "Could not load data"}
+      title={notFound ? "Không tìm thấy hồ sơ" : "Không tải được dữ liệu"}
       subTitle={errorMessage(error)}
       extra={
         <Link to={backTo}>

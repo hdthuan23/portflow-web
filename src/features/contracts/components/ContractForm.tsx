@@ -163,9 +163,9 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
     }
     const code = errorCodeOf(error);
     if (code === "CTR_CUSTOMER_NOT_ACTIVE")
-      setError("customerId", { message: "The customer is suspended" });
+      setError("customerId", { message: "Khách hàng không tồn tại hoặc đang tạm ngưng" });
     if (code === "CTR_INVALID_DATE_RANGE")
-      setError("effectiveTo", { message: "Start date must be on or before the end date" });
+      setError("effectiveTo", { message: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc" });
     if (code === "CTR_UNKNOWN_SERVICE") {
       const match = /\[(.+)]/.exec(problemOf(error)?.detail ?? "");
       setInvalidCodes(match ? match[1].split(",").map((code) => code.trim()) : []);
@@ -229,7 +229,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
   const onSaveDraft = handleSubmit(async (formValues) => {
     const result = await save(formValues);
     if (!result) return;
-    message.success(`Draft saved: ${result.number}`);
+    message.success(`Đã lưu nháp ${result.number}`);
 
     setLeaveTo(contract ? `/contracts/${result.id}` : `/contracts/${result.id}/edit`);
   });
@@ -252,7 +252,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
             .map((person) => person.fullName)
             .join(", ");
           message.success(
-            holder ? `Submitted for approval – waiting for ${holder}` : "Submitted for approval",
+            holder ? `Đã gửi duyệt, đang chờ ${holder}` : "Đã gửi duyệt",
           );
           setLeaveTo(`/contracts/${result.id}`);
         } catch (error) {
@@ -307,7 +307,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                       loading={options.isFetching}
                       aria-label="Khách hàng"
                       notFoundContent={
-                        options.isFetching ? "Searching…" : "No matching active customers"
+                        options.isFetching ? "Đang tìm…" : "Không tìm thấy khách hàng đang hoạt động"
                       }
                       options={[
                         ...(contract &&
@@ -466,7 +466,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                           {...field}
                           aria-label="Phương thức thanh toán"
                           options={PAYMENT_METHODS}
-                          placeholder="Select or type"
+                          placeholder="Chọn hoặc nhập"
                           filterOption={(input, option) =>
                             !!option &&
                             (option.label ?? "").toLowerCase().includes(input.toLowerCase())
@@ -575,7 +575,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
 
       <Flex className="pf-sticky-footer" justify="space-between" align="center" gap={8} wrap>
         <Typography.Text type="secondary">
-          {isDirty ? "Unsaved changes ●" : saved ? "Saved" : ""}
+          {isDirty ? "Chưa lưu thay đổi" : saved ? "Đã lưu" : ""}
         </Typography.Text>
         <Space wrap>
           <Button
@@ -599,7 +599,7 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
             title={
               isReady(readiness)
                 ? undefined
-                : "Complete the checklist on the right to submit for approval"
+                : "Hoàn tất các mục kiểm tra để gửi duyệt"
             }
           >
             {contract?.status === "REVISION_REQUESTED" ? "Lưu & gửi lại" : "Lưu & gửi duyệt"}

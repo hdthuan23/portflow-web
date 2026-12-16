@@ -31,7 +31,7 @@ export function AddendaTab({ addenda, loading, currency, onCreate }: Props) {
         loading={loading}
         pagination={false}
         dataSource={addenda}
-        locale={{ emptyText: "No addenda yet." }}
+        locale={{ emptyText: "Chưa có phụ lục." }}
         rowClassName="pf-clickable-row"
         onRow={(row) => ({ onClick: () => navigate(`/addenda/${row.id}`) })}
         columns={[
@@ -54,7 +54,7 @@ export function AddendaTab({ addenda, loading, currency, onCreate }: Props) {
             render: (_, row) => addendumSummary(row.type, row.changes, currency),
           },
           {
-            title: "Status",
+            title: "Trạng thái",
             dataIndex: "status",
             render: (status: string) => <StatusTag kind="ADDENDUM" status={status} />,
           },

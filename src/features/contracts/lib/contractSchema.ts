@@ -4,35 +4,35 @@ import type { ContractRequest, ContractResponse } from "../api/contracts";
 
 export const contractSchema = z
   .object({
-    customerId: z.string({ error: "Select a customer" }).min(1, "Select a customer"),
-    title: z.string().trim().min(1, "Enter a title").max(255, "Maximum 255 characters"),
-    effectiveFrom: z.string({ error: "Select a date" }).min(1, "Select a date"),
-    effectiveTo: z.string({ error: "Select a date" }).min(1, "Select a date"),
+    customerId: z.string({ error: "Chọn khách hàng" }).min(1, "Chọn khách hàng"),
+    title: z.string().trim().min(1, "Nhập tiêu đề").max(255, "Tiêu đề tối đa 255 ký tự"),
+    effectiveFrom: z.string({ error: "Chọn ngày bắt đầu" }).min(1, "Chọn ngày bắt đầu"),
+    effectiveTo: z.string({ error: "Chọn ngày kết thúc" }).min(1, "Chọn ngày kết thúc"),
     amount: z
-      .number({ error: "Enter the contract value" })
-      .min(0, "Value cannot be negative")
+      .number({ error: "Nhập giá trị hợp đồng" })
+      .min(0, "Giá trị hợp đồng phải từ 0 trở lên")
       .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, {
-        message: "At most 2 decimal places",
+        message: "Tối đa 2 chữ số thập phân",
       }),
     currency: z
       .string()
       .refine(
         (value): boolean => value === "VND" || value === "USD",
-        "Currency must be VND or USD",
+        "Chọn VND hoặc USD",
       ),
     paymentDays: z
-      .number({ error: "Enter the payment term in days" })
+      .number({ error: "Nhập số ngày thanh toán" })
       .int("Số ngày là số nguyên")
-      .min(0, "Must be between 0 and 365 days")
-      .max(365, "Must be between 0 and 365 days"),
-    paymentMethod: z.string().trim().min(1, "Select a payment method"),
+      .min(0, "Thời hạn thanh toán từ 0 đến 365 ngày")
+      .max(365, "Thời hạn thanh toán từ 0 đến 365 ngày"),
+    paymentMethod: z.string().trim().min(1, "Chọn phương thức thanh toán"),
     paymentNote: z.string().optional(),
     serviceTerms: z.string().optional(),
     services: z.array(z.object({ serviceCode: z.string(), mandatory: z.boolean() })),
   })
   .refine((values) => values.effectiveFrom <= values.effectiveTo, {
     path: ["effectiveTo"],
-    message: "Start date must be on or before the end date",
+    message: "Ngày kết thúc phải từ ngày bắt đầu trở đi",
   });
 
 export type ContractFormValues = z.infer<typeof contractSchema>;

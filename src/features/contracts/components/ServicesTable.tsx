@@ -37,8 +37,8 @@ export function ServicesTable({ rows, catalog, groups, onChange, invalidCodes = 
       dataSource={rows}
       locale={{
         emptyText: editable
-          ? "No services yet – click “Thêm dịch vụ”."
-          : "This contract has no services yet.",
+          ? "Chưa có dịch vụ. Bấm “Thêm dịch vụ”."
+          : "Hợp đồng chưa có dịch vụ.",
       }}
       rowClassName={(row) => (invalidCodes.includes(row.serviceCode) ? "ant-table-row-error" : "")}
       columns={[

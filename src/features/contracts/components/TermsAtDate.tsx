@@ -39,7 +39,7 @@ export function TermsAtDate({
       {!approved ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Terms take effect once the contract is approved."
+          description="Điều khoản chỉ hiển thị khi có bản đã duyệt phù hợp với ngày tra cứu."
         />
       ) : terms.isLoading ? (
         <Skeleton active />

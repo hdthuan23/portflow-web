@@ -20,6 +20,7 @@ import {
   useWorkflowOfDocument,
   WorkflowProgressCard,
 } from "@/features/workflow";
+import { usePermission } from "@/features/auth";
 import { ReasonModal } from "@/shared/components/feedback/ReasonModal";
 import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
 import { DocumentLayout } from "@/shared/components/document/DocumentLayout";
@@ -84,6 +85,8 @@ function AddendumDetail({
 }) {
   const { message, modal } = App.useApp();
   const actions = addendumActions(addendum);
+  const auditRead = usePermission("Audit.Read");
+  const auditReadAll = usePermission("Audit.ReadAll");
   const services = useServices();
   const workflow = useWorkflowOfDocument("ADDENDUM", addendum.id);
   const submit = useSubmitAddendum();
@@ -112,7 +115,7 @@ function AddendumDetail({
             .map((person) => person.fullName)
             .join(", ");
           message.success(
-            holder ? `Submitted for approval – waiting for ${holder}` : "Submitted for approval",
+            holder ? `Đã gửi duyệt, đang chờ ${holder}` : "Đã gửi duyệt",
           );
         } catch (error) {
           message.error(errorMessage(error));
@@ -176,12 +179,12 @@ function AddendumDetail({
           <Alert
             type="error"
             showIcon
-            title="Addendum rejected."
+            title="Phụ lục đã bị từ chối."
             description={lastDecision?.comment ? `“${lastDecision.comment}”` : undefined}
           />
         );
       case "CANCELLED":
-        return <Alert type="info" showIcon title={`Cancelled: ${addendum.cancelReason ?? "—"}`} />;
+        return <Alert type="info" showIcon title={`Đã hủy. Lý do: ${addendum.cancelReason ?? "—"}`} />;
       default:
         return null;
     }
@@ -208,7 +211,7 @@ function AddendumDetail({
             />
           </>
         }
-        subtitle={`Hiệu lực từ ${formatDate(addendum.effectiveFrom)} · rev ${addendum.revision}`}
+        subtitle={`Hiệu lực từ ${formatDate(addendum.effectiveFrom)} · lần gửi ${addendum.revision}`}
         actions={
           <>
             {actions.includes("SUBMIT") && (
@@ -223,6 +226,9 @@ function AddendumDetail({
             )}
             {actions.includes("UPDATE") && <Button onClick={() => setEditOpen(true)}>Sửa</Button>}
             <PdfPreviewButton load={() => fetchAddendumPdf(addendum.id)} />
+            {(auditRead || auditReadAll) && (
+              <Link to={`/audit/ADDENDUM/${addendum.id}`}>Nhật ký Audit</Link>
+            )}
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
                 <Button icon={<MoreOutlined />} aria-label="Thêm thao tác">
@@ -234,6 +240,9 @@ function AddendumDetail({
         }
       />
       {banner && <div style={{ marginBottom: 16 }}>{banner}</div>}
+      {addendum.submitBlock && (
+        <Alert type="warning" showIcon title={addendum.submitBlock.detail} style={{ marginBottom: 16 }} />
+      )}
       <DocumentLayout
         main={
           <Card size="small">
@@ -309,7 +318,7 @@ function AddendumDetail({
       )}
       <ReasonModal
         open={cancelOpen}
-        title={`Cancel ${addendum.number}`}
+        title={`Hủy phụ lục ${addendum.number}`}
         danger
         okText="Hủy phụ lục"
         loading={cancel.isPending}
@@ -319,7 +328,7 @@ function AddendumDetail({
           cancel.reset();
           try {
             await cancel.mutateAsync({ id: addendum.id, reason });
-            message.success("Addendum cancelled");
+            message.success("Đã hủy phụ lục");
             setCancelOpen(false);
           } catch (error) {
             message.error(errorMessage(error));

@@ -159,7 +159,7 @@ export function WorkflowProgressCard({
       <Card size="small" title={title}>
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="This document has not been submitted for approval."
+          description="Hồ sơ chưa được gửi duyệt."
         />
       </Card>
     );

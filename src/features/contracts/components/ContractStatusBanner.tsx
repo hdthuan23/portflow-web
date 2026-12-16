@@ -48,7 +48,7 @@ export function ContractStatusBanner({
     banners.push({
       key: "customer",
       type: "error",
-      title: "Customer is suspended – cannot be submitted for approval (FR-C03).",
+      title: "Khách hàng đang tạm ngưng nên chưa thể gửi duyệt (FR-C03).",
       action: <Link to={`/customers/${contract.customerId}`}>Xem khách hàng</Link>,
     });
   }
@@ -103,15 +103,15 @@ export function ContractStatusBanner({
         banners.push({
           key: "sign",
           type: "info",
-          title: "Approved – awaiting e-signature.",
+          title: "Đã duyệt, đang chờ ký điện tử.",
           description:
-            "A contract takes effect once it is signed and the start date is reached (CTR-05).",
+            "Hợp đồng có hiệu lực khi đã ký và đến ngày bắt đầu (CTR-05).",
         });
       } else if (daysFromToday(contract.effectiveFrom) > 0) {
         banners.push({
           key: "future",
           type: "info",
-          title: `Approved – takes effect on ${formatDate(contract.effectiveFrom)} (${daysFromToday(contract.effectiveFrom)} days left).`,
+          title: `Đã duyệt. Có hiệu lực từ ${formatDate(contract.effectiveFrom)} (còn ${daysFromToday(contract.effectiveFrom)} ngày).`,
         });
       }
       break;
@@ -123,7 +123,7 @@ export function ContractStatusBanner({
           title:
             daysToEnd < 0
               ? `Đã qua ngày kết thúc ${formatDate(contract.effectiveTo)}; trạng thái đang chờ cập nhật.`
-              : `Ends on ${formatDate(contract.effectiveTo)} (${daysToEnd} days left).`,
+              : `Hết hạn ngày ${formatDate(contract.effectiveTo)} (còn ${daysToEnd} ngày).`,
           action: can("CREATE_ADDENDUM") &&
             addendumEligibility("EXTENSION", contract.status, daysToEnd).allowed &&
             onExtend && (
@@ -140,7 +140,7 @@ export function ContractStatusBanner({
         banners.push({
           key: "expired",
           type: "warning",
-          title: `Expired ${daysAgo} days ago – ${EXTENSION_MAX_DAYS_AFTER_EXPIRY - daysAgo} days left to extend (CTR-X1).`,
+          title: `Đã hết hạn ${daysAgo} ngày, còn ${EXTENSION_MAX_DAYS_AFTER_EXPIRY - daysAgo} ngày để gia hạn (CTR-X1).`,
           action: can("CREATE_ADDENDUM") &&
             addendumEligibility("EXTENSION", contract.status, daysToEnd).allowed &&
             onExtend && (
@@ -153,7 +153,7 @@ export function ContractStatusBanner({
         banners.push({
           key: "expired",
           type: "info",
-          title: `Expired more than ${EXTENSION_MAX_DAYS_AFTER_EXPIRY} days ago – cannot be extended, duplicate it instead.`,
+          title: `Đã hết hạn quá ${EXTENSION_MAX_DAYS_AFTER_EXPIRY} ngày. Có thể nhân bản để lập hợp đồng mới.`,
           action: can("CLONE") && onClone && (
             <Button size="small" onClick={onClone}>
               Nhân bản
@@ -167,7 +167,7 @@ export function ContractStatusBanner({
       banners.push({
         key: "cancelled",
         type: "info",
-        title: `Cancelled: ${contract.cancelReason ?? "—"}`,
+        title: `Đã hủy. Lý do: ${contract.cancelReason ?? "—"}`,
       });
       break;
     default:

@@ -218,7 +218,7 @@ export function ContractListPage() {
               ),
             },
             {
-              title: "Status",
+              title: "Trạng thái",
               key: "status",
               render: (_, item) => (
                 <>

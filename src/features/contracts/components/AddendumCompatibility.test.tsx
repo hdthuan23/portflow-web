@@ -141,3 +141,35 @@ it("shows reload guidance for stale version and never submits after the failed P
   expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
   expect(api.submitAddendum).not.toHaveBeenCalled();
 });
+
+
+it("explains a blocked submit using the saved draft's reason", async () => {
+  const detail = "Đã có phụ lục cùng loại giữ chỗ ngày hiệu lực này.";
+  api.updateAddendum.mockResolvedValue({
+    ...addendum(),
+    allowedActions: ["UPDATE"],
+    submitBlock: { errorCode: "ADD_INVALID_STATE", detail },
+  });
+  await userEvent.click(await review());
+  expect(await screen.findByText(`Đã lưu nháp. ${detail}`)).toBeInTheDocument();
+  expect(api.submitAddendum).not.toHaveBeenCalled();
+});
+
+it("keeps a negative price visible and blocks moving to review", async () => {
+  const code = "STO-CONT-DAY";
+  renderWithProviders(
+    <AddendumDrawer
+      open
+      contract={{ ...contract, services: [{ serviceCode: code, mandatory: true, validFrom: null, sourceAddendumId: null }] }}
+      addendum={{ ...addendum(), type: "PRICE_CHANGE", changes: { lines: [] } }}
+      onClose={() => undefined}
+    />,
+    { me },
+  );
+  const price = await screen.findByRole("spinbutton", { name: `Đơn giá mới ${code}` });
+  await userEvent.type(price, "-10000");
+  await userEvent.click(screen.getByRole("button", { name: "Xem lại ›" }));
+  expect(await screen.findByText("Đơn giá không được âm.")).toBeInTheDocument();
+  expect(price).toHaveValue("-10000.00");
+  expect(screen.queryByRole("button", { name: "Lưu & gửi duyệt" })).not.toBeInTheDocument();
+});

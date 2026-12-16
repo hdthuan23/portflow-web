@@ -76,7 +76,7 @@ export function ServicePickerModal({
         style={{ marginBottom: 12 }}
       />
       {grouped.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No matching services left." />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không còn dịch vụ phù hợp." />
       ) : (
         <Checkbox.Group
           value={picked}

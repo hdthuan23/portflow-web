@@ -8,7 +8,7 @@ export const STATUS_GROUPS: {
   { value: "draft", label: "Nháp", status: "DRAFT" },
   { value: "review", label: "Đang duyệt", status: "SUBMITTED,UNDER_REVIEW" },
   { value: "revision", label: "Yêu cầu sửa", status: "REVISION_REQUESTED" },
-  { value: "approved", label: "Approved", status: "APPROVED" },
+  { value: "approved", label: "Đã duyệt", status: "APPROVED" },
   { value: "active", label: "Đang hiệu lực", status: "ACTIVE" },
   { value: "expiring", label: "Sắp hết hạn ≤30 ngày", expiringWithinDays: 30 },
   { value: "ended", label: "Hết hạn / Đã hủy", status: "EXPIRED,CANCELLED,REJECTED" },

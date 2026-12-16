@@ -160,7 +160,7 @@ export function AttachmentsPanel({
       <List
         size="small"
         dataSource={attachments}
-        locale={{ emptyText: pendingFiles.length > 0 ? " " : "No attachments yet." }}
+        locale={{ emptyText: pendingFiles.length > 0 ? " " : "Chưa có tệp đính kèm." }}
         renderItem={(attachment) => (
           <List.Item
             actions={[

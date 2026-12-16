@@ -134,7 +134,7 @@ export function CreatePaymentSheetPage() {
             );
           }}
         >
-          <Form.Item name="contractId" label="Hợp đồng đang hiệu lực" rules={[{ required: true }]}>
+          <Form.Item name="contractId" label="Hợp đồng" rules={[{ required: true }]}>
             <Select
               loading={choices.isLoading}
               placeholder="Chọn hợp đồng"
@@ -228,7 +228,7 @@ export function CreatePaymentSheetPage() {
                   title="Một dịch vụ chưa có giá hợp lệ trong kỳ."
                 />
               )}
-              {volumeRows.length === 0 && (
+              {options.isSuccess && volumeRows.length === 0 && (
                 <Alert
                   type="warning"
                   showIcon

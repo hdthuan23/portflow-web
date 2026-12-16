@@ -106,7 +106,7 @@ export function AddendumChangesView({
       rows.push({
         key: service.serviceCode,
         label: `${service.serviceCode}${catalog.find((item) => item.code === service.serviceCode) ? ` · ${catalog.find((item) => item.code === service.serviceCode)!.name}` : ""}`,
-        before: "None yet",
+        before: "Chưa có",
         after: (
           <span>
             Áp dụng{service.mandatory ? <Tag style={{ marginInlineStart: 6 }}>Bắt buộc</Tag> : null}
@@ -123,7 +123,7 @@ export function AddendumChangesView({
         pagination={false}
         rowKey="key"
         dataSource={rows}
-        locale={{ emptyText: "No changes yet." }}
+        locale={{ emptyText: "Chưa có nội dung thay đổi." }}
         columns={[
           { title: "Mục", dataIndex: "label" },
           ...(applied || historical ? [] : [{ title: "Hiện tại", dataIndex: "before" }]),

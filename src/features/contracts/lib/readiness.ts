@@ -20,7 +20,7 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
       key: "customer",
       label:
         input.customerActive === false
-          ? "The customer is suspended"
+          ? "Khách hàng đang tạm ngưng"
           : input.customerActive === true
             ? "Khách hàng đang hoạt động"
             : "Trạng thái khách hàng: hệ thống kiểm tra khi gửi",
@@ -29,7 +29,7 @@ export function readinessItems(input: ReadinessInput): ReadinessItem[] {
     { key: "dates", label: "Thời hạn hợp lệ (bắt đầu ≤ kết thúc)", ok: input.datesValid },
     {
       key: "services",
-      label: input.serviceCount > 0 ? `${input.serviceCount} services` : "No services yet",
+      label: input.serviceCount > 0 ? `${input.serviceCount} dịch vụ` : "Chưa có dịch vụ",
       ok: input.serviceCount > 0,
     },
     {

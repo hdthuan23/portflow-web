@@ -9,8 +9,9 @@ export function useNotificationRealtime(userId: string) {
     let disposed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const base = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/$/, "");
+    const hubUrl = new URL(`${base}/v1/notifications/hub`, window.location.origin).href;
     const connection = new HubConnectionBuilder()
-      .withUrl(`${base}/v1/notifications/hub`, {
+      .withUrl(hubUrl, {
         accessTokenFactory: async () => {
           let token = await accessToken();
           if (!token && (await renewToken())) token = await accessToken();

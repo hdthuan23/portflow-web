@@ -18,7 +18,7 @@ describe("addendumEligibility (CTR-X1)", () => {
     expect(addendumEligibility("PRICE_CHANGE", "APPROVED", 300).allowed).toBe(true);
     expect(addendumEligibility("PRICE_CHANGE", "DRAFT", 300)).toEqual({
       allowed: false,
-      reason: "Only when the contract is approved or active",
+      reason: "Chỉ áp dụng cho hợp đồng đã duyệt hoặc đang có hiệu lực trong thời hạn.",
     });
     expect(addendumEligibility("EXTENSION", "DRAFT", 10).allowed).toBe(false);
   });
