@@ -194,7 +194,7 @@ export const routes: RouteObject[] = [
               },
               {
                 path: "audit/search",
-                element: guarded(["Audit.ReadAll"], lazyPage(audit, "AuditSearchPage")),
+                element: guarded(["Audit.Read", "Audit.ReadAll"], lazyPage(audit, "AuditSearchPage")),
               },
               {
                 path: "admin",
