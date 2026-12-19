@@ -4,6 +4,7 @@ import { idempotencyHeader } from "@/shared/hooks/useIdempotentMutation";
 export type PeriodStatus = "OPEN" | "LOCKED" | "REOPENED";
 export type VolumeRecordStatus = "PENDING_RECONCILE" | "CONFIRMED";
 export type VolumeRecordSource = "MANUAL" | "IMPORT" | "API";
+export type VolumeRecordKind = "REQUEST" | "ACTUAL";
 
 export interface CreatePeriodRequest {
   contractId: string;
@@ -22,11 +23,22 @@ export interface RecordRequest {
   reference?: string;
   status: VolumeRecordStatus;
   note?: string;
+  recordKind?: VolumeRecordKind;
+  parentRecordId?: string;
 }
 
-export interface VolumeRecord extends RecordRequest {
+export interface VolumeRecord extends Omit<RecordRequest, "parentRecordId"> {
   id: string;
   version?: number;
+  recordKind?: VolumeRecordKind;
+  parentRecordId?: string | null;
+  createdBy?: string | null;
+  createdByName?: string | null;
+  createdAt?: string | null;
+  reconciledBy?: string | null;
+  reconciledByName?: string | null;
+  reconciledAt?: string | null;
+  reconcileNote?: string | null;
 }
 
 export interface RecordPage {
@@ -144,8 +156,8 @@ export function listRecords(id: string, params?: { serviceCode?: string; status?
   return http.get<RecordPage>(`/v1/volume-periods/${id}/records`, { params }).then((res) => res.data);
 }
 
-export function confirmRecords(id: string, recordIds: string[] | undefined, key: string): Promise<{ confirmed: number }> {
-  return http.post<{ confirmed: number }>(`/v1/volume-periods/${id}/records:confirm`, { recordIds, all: !recordIds?.length }, idempotencyHeader(key)).then((res) => res.data);
+export function confirmRecords(id: string, recordIds: string[] | undefined, key: string, note?: string): Promise<{ confirmed: number }> {
+  return http.post<{ confirmed: number }>(`/v1/volume-periods/${id}/records:confirm`, { recordIds, all: !recordIds?.length, note }, idempotencyHeader(key)).then((res) => res.data);
 }
 
 export function updateRecord(id: string, recordId: string, record: Omit<RecordRequest, "source" | "status">, version: number, key: string): Promise<VolumeRecord> {

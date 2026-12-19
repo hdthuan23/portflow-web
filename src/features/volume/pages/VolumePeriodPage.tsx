@@ -56,7 +56,7 @@ import {
   useActiveContracts,
 } from "../hooks/useVolume";
 import { useContract, useServices } from "@/features/contracts/hooks/useContracts";
-import type { PeriodStatus, RecordRequest, VolumeImportBatch } from "../api/volume";
+import type { PeriodStatus, RecordRequest, VolumeImportBatch, VolumeRecord, VolumeRecordKind } from "../api/volume";
 
 interface PeriodForm {
   contractId: string;
@@ -65,6 +65,8 @@ interface PeriodForm {
 }
 
 interface RecordForm {
+  recordKind: VolumeRecordKind;
+  parentRecordId?: string;
   serviceCode: string;
   occurredOn: Dayjs;
   quantity: number;
@@ -587,10 +589,13 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   }, [contractQuery.data?.services, catalogQuery.data]);
 
   const [recordForm] = Form.useForm<RecordForm>();
+  const selectedRecordKind = Form.useWatch("recordKind", recordForm) ?? "REQUEST";
   const selectedServiceCode = Form.useWatch("serviceCode", recordForm);
   const currentService = contractServices.find((item) => item.value === selectedServiceCode);
   const [holdForm] = Form.useForm<{ sheetId: string }>();
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [reconcileNote, setReconcileNote] = useState("");
   const [importBatch, setImportBatch] = useState<VolumeImportBatch | null>(null);
 
   if (period.isLoading) return <Spin />;
@@ -601,19 +606,110 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const editable = data.status !== "LOCKED";
   const records = data.records ?? [];
   const pendingRecords = records.filter((record) => record.status === "PENDING_RECONCILE");
+  const requestRecords = records.filter((record) => record.recordKind === "REQUEST");
+  const linkedRequestIds = new Set(
+    records
+      .filter((record) => record.recordKind !== "REQUEST" && record.parentRecordId)
+      .map((record) => record.parentRecordId!),
+  );
+  const unlinkedRequestRecords = requestRecords.filter((req) => !linkedRequestIds.has(req.id));
+  const recordById = new Map<string, VolumeRecord>(records.map((r) => [r.id, r]));
+
+  const pairCodeByRecordId = new Map<string, string>();
+  requestRecords.forEach((req, idx) => {
+    const code = `#YC-${String(idx + 1).padStart(2, "0")}`;
+    pairCodeByRecordId.set(req.id, code);
+  });
+  for (const r of records) {
+    if (r.recordKind !== "REQUEST" && r.parentRecordId && pairCodeByRecordId.has(r.parentRecordId)) {
+      pairCodeByRecordId.set(r.id, pairCodeByRecordId.get(r.parentRecordId)!);
+    }
+  }
+
+  const orderedRecords = (() => {
+    const actualsByParent = new Map<string, VolumeRecord[]>();
+    for (const r of records) {
+      if (r.recordKind !== "REQUEST" && r.parentRecordId) {
+        const list = actualsByParent.get(r.parentRecordId) ?? [];
+        list.push(r);
+        actualsByParent.set(r.parentRecordId, list);
+      }
+    }
+    const list: VolumeRecord[] = [];
+    for (const req of requestRecords) {
+      list.push(req);
+      const linked = actualsByParent.get(req.id) ?? [];
+      list.push(...linked);
+    }
+    for (const r of records) {
+      if (r.recordKind !== "REQUEST" && !r.parentRecordId) {
+        list.push(r);
+      }
+    }
+    return list;
+  })();
+
+  const reconciliationRows = (() => {
+    const actualsByParent = new Map<string, VolumeRecord[]>();
+    for (const r of records) {
+      if (r.recordKind !== "REQUEST" && r.parentRecordId) {
+        const list = actualsByParent.get(r.parentRecordId) ?? [];
+        list.push(r);
+        actualsByParent.set(r.parentRecordId, list);
+      }
+    }
+    const rows: { key: string; request?: VolumeRecord; actual?: VolumeRecord }[] = [];
+    for (const req of requestRecords) {
+      const linked = actualsByParent.get(req.id) ?? [];
+      if (linked.length === 0) {
+        rows.push({ key: req.id, request: req });
+      } else {
+        for (const act of linked) {
+          rows.push({ key: `${req.id}:${act.id}`, request: req, actual: act });
+        }
+      }
+    }
+    for (const r of records) {
+      if (r.recordKind !== "REQUEST" && !r.parentRecordId) {
+        rows.push({ key: r.id, actual: r });
+      }
+    }
+    return rows;
+  })();
 
   const confirmPending = async () => {
     try {
-      const result = await confirm.mutateAsync(pendingRecords.map((record) => record.id));
+      const result = await confirm.mutateAsync({
+        recordIds: pendingRecords.map((record) => record.id),
+        note: reconcileNote.trim() || undefined,
+      });
       confirm.resetKey();
-      message.success(`Đã xác nhận ${result.confirmed} bản ghi.`);
+      setReconcileOpen(false);
+      setReconcileNote("");
+      message.success(`Đã xác nhận đối soát ${result.confirmed} bản ghi.`);
     } catch (error) {
       message.error(errorMessage(error));
     }
   };
 
+  const prefillActualFromRequest = (req: VolumeRecord) => {
+    recordForm.setFieldsValue({
+      recordKind: "ACTUAL",
+      parentRecordId: req.id,
+      serviceCode: req.serviceCode,
+      uom: req.uom,
+      occurredOn: dayjs(req.occurredOn),
+      quantity: Number(req.quantity),
+      source: "MANUAL",
+    });
+    document.getElementById("volume-record-form-card")?.scrollIntoView({ behavior: "smooth" });
+  };
+
   const submitRecord = async (values: RecordForm) => {
+    const kind = values.recordKind ?? "ACTUAL";
     const input: RecordRequest = {
+      recordKind: kind,
+      parentRecordId: kind === "ACTUAL" && values.parentRecordId ? values.parentRecordId : undefined,
       serviceCode: values.serviceCode,
       occurredOn: values.occurredOn.format("YYYY-MM-DD"),
       quantity: Number(values.quantity),
@@ -629,6 +725,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
       message.success(`Đã lưu: thêm ${result.inserted}, cập nhật ${result.updated}.`);
       recordForm.resetFields();
       recordForm.setFieldsValue({
+        recordKind: "REQUEST",
         source: "MANUAL",
         quantity: 1,
         occurredOn: dayjs(data.periodFrom),
@@ -751,7 +848,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
               </Button>
             )}
             {editable && canRecord && pendingRecords.length > 0 && (
-              <Button onClick={() => void confirmPending()} loading={confirm.isPending}>
+              <Button onClick={() => setReconcileOpen(true)} loading={confirm.isPending}>
                 Xác nhận đối soát ({pendingRecords.length})
               </Button>
             )}
@@ -772,73 +869,251 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           description="Bạn đang theo dõi tiến độ sản lượng của hợp đồng này. Bạn có quyền xem số liệu, xem tổng hợp và vết kiểm toán (Audit), nhưng không thể chỉnh sửa bản ghi hoặc chốt khóa kỳ."
         />
       )}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={9}>
-          <Card title="Thông tin kỳ">
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="Hợp đồng">{contractNames[data.contractId] ?? data.contractId}</Descriptions.Item>
-              <Descriptions.Item label="Khách hàng">{customerNames[data.customerId] ?? data.customerId}</Descriptions.Item>
-              <Descriptions.Item label="Trạng thái">
-                <Tag color={data.status === "LOCKED" ? "green" : data.status === "REOPENED" ? "orange" : "blue"}>{statusLabels[data.status]}</Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="Lock sequence">{data.lockSeq}</Descriptions.Item>
-              <Descriptions.Item label="Pending">
-                {data.pendingCount ?? records.filter((record) => record.status === "PENDING_RECONCILE").length}
-              </Descriptions.Item>
-              {data.lockedAt && <Descriptions.Item label="Khóa lúc"><DateTimeText value={data.lockedAt} /></Descriptions.Item>}
-              {data.lastReopenReason && <Descriptions.Item label="Lý do mở lại">{data.lastReopenReason}</Descriptions.Item>}
-            </Descriptions>
-            {data.holds && data.holds.length > 0 && (
-              <>
-                <Divider />
-                <Typography.Text strong>Billing Hold đang hoạt động</Typography.Text>
-                {data.holds.filter((hold) => !hold.releasedAt).map((hold) => (
-                  <Typography.Paragraph key={hold.sheetId} style={{ marginBottom: 0 }}>
-                    Sheet {hold.sheetId} · lockSeq {hold.lockSeq}
-                    <Button type="link" size="small" loading={releaseHold.isPending} onClick={() => void doRelease(hold.sheetId)}>Nhả giữ</Button>
-                  </Typography.Paragraph>
-                ))}
-              </>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={15}>
-          <Card title="Bản ghi sản lượng">
-            {records.length === 0 ? (
-              <Empty description="Chưa có bản ghi" />
-            ) : (
-              <Table
-                rowKey="id"
-                size="small"
-                scroll={{ x: "max-content" }}
-                dataSource={records}
-                pagination={{ pageSize: 10 }}
-                columns={[
-                  { title: "Dịch vụ", dataIndex: "serviceCode" },
-                  { title: "Ngày", dataIndex: "occurredOn" },
-                  { title: "SL", dataIndex: "quantity", render: (val: number | string) => Number(val) },
-                  { title: "UOM", dataIndex: "uom" },
-                  {
-                    title: "Nguồn",
-                    dataIndex: "source",
-                    render: (source: string) =>
-                      source === "API" ? <Tag color="blue">Hệ thống (API)</Tag> : <Tag>Thủ công</Tag>,
-                  },
-                  {
-                    title: "Trạng thái",
-                    dataIndex: "status",
-                    render: (status: string) => {
-                      const cfg = recordStatusConfig[status] ?? { label: status, color: "default" };
-                      return <Tag color={cfg.color}>{cfg.label}</Tag>;
+      <Card title="Thông tin kỳ">
+        <Descriptions column={{ xs: 1, sm: 2, lg: 4 }} size="small">
+          <Descriptions.Item label="Hợp đồng">{contractNames[data.contractId] ?? data.contractId}</Descriptions.Item>
+          <Descriptions.Item label="Khách hàng">{customerNames[data.customerId] ?? data.customerId}</Descriptions.Item>
+          <Descriptions.Item label="Trạng thái">
+            <Tag color={data.status === "LOCKED" ? "green" : data.status === "REOPENED" ? "orange" : "blue"}>{statusLabels[data.status]}</Tag>
+          </Descriptions.Item>
+          <Descriptions.Item label="Lock sequence">{data.lockSeq}</Descriptions.Item>
+          <Descriptions.Item label="Chờ đối soát">
+            {data.pendingCount ?? records.filter((record) => record.status === "PENDING_RECONCILE").length}
+          </Descriptions.Item>
+          {data.lockedAt && <Descriptions.Item label="Khóa lúc"><DateTimeText value={data.lockedAt} /></Descriptions.Item>}
+          {data.lastReopenReason && <Descriptions.Item label="Lý do mở lại">{data.lastReopenReason}</Descriptions.Item>}
+        </Descriptions>
+        {data.holds && data.holds.length > 0 && (
+          <>
+            <Divider style={{ margin: "12px 0" }} />
+            <Typography.Text strong>Billing Hold đang hoạt động: </Typography.Text>
+            {data.holds.filter((hold) => !hold.releasedAt).map((hold) => (
+              <Typography.Text key={hold.sheetId} style={{ marginRight: 16 }}>
+                Sheet {hold.sheetId} · lockSeq {hold.lockSeq}
+                <Button type="link" size="small" loading={releaseHold.isPending} onClick={() => void doRelease(hold.sheetId)}>Nhả giữ</Button>
+              </Typography.Text>
+            ))}
+          </>
+        )}
+      </Card>
+      <Card title="Bản ghi sản lượng" style={{ marginTop: 16 }}>
+        {records.length === 0 ? (
+          <Empty description="Chưa có bản ghi" />
+        ) : (
+          <Table
+            rowKey="id"
+            size="small"
+            dataSource={orderedRecords}
+            pagination={{ pageSize: 10 }}
+            columns={[
+              {
+                title: "Cặp",
+                width: 90,
+                render: (_, row) => {
+                  const code = pairCodeByRecordId.get(row.id);
+                  if (!code) return <Tag>Độc lập</Tag>;
+                  return row.recordKind === "REQUEST" ? (
+                    <Tag color="purple">{code}</Tag>
+                  ) : (
+                    <Tag color="cyan">↳ {code}</Tag>
+                  );
+                },
+              },
+              { title: "Dịch vụ", dataIndex: "serviceCode" },
+              {
+                title: "Bước ghi",
+                render: (_, row) =>
+                  row.recordKind === "REQUEST" ? (
+                    <Tag color="purple">1. Yêu cầu KH</Tag>
+                  ) : row.parentRecordId ? (
+                    <Tag color="cyan">2. Thực tế</Tag>
+                  ) : (
+                    <Tag>Thực tế</Tag>
+                  ),
+              },
+              { title: "Ngày", dataIndex: "occurredOn", width: 110 },
+              {
+                title: "Số lượng",
+                render: (_, row) => (
+                  <Typography.Text strong>
+                    {Number(row.quantity)} {row.uom}
+                  </Typography.Text>
+                ),
+              },
+              {
+                title: "Trạng thái",
+                dataIndex: "status",
+                render: (status: string) => {
+                  const cfg = recordStatusConfig[status] ?? { label: status, color: "default" };
+                  return <Tag color={cfg.color}>{cfg.label}</Tag>;
+                },
+              },
+              ...(canRecord && editable
+                ? [
+                    {
+                      title: "Thao tác",
+                      render: (_: unknown, row: VolumeRecord) =>
+                        row.recordKind === "REQUEST" ? (
+                          linkedRequestIds.has(row.id) ? (
+                            <Tag color="default">Đã có SL thực tế</Tag>
+                          ) : (
+                            <Button
+                              type="link"
+                              size="small"
+                              onClick={() => prefillActualFromRequest(row)}
+                            >
+                              Ghi SL thực tế
+                            </Button>
+                          )
+                        ) : null,
                     },
-                  },
-                ]}
-              />
-            )}
-          </Card>
-        </Col>
-      </Row>
-      <Card title="Tổng hợp sản lượng" loading={summary.isLoading} style={{ marginTop: 16 }}>
+                  ]
+                : []),
+            ]}
+          />
+        )}
+      </Card>
+      <Card
+        title="Đối chiếu & Nhật ký sản lượng 2 bên (Yêu cầu KH ↔ Thực tế)"
+        extra={
+          <Link to={`/audit/VOLUME_PERIOD/${encodeURIComponent(data.id)}`}>
+            <Button size="small">Mở toàn bộ Audit Timeline</Button>
+          </Link>
+        }
+        style={{ marginTop: 16 }}
+      >
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          Theo dõi liên kết giữa bản ghi Yêu cầu của khách hàng (Lần ghi 1) và Sản lượng thực tế nhân viên thực hiện (Lần ghi 2) để đối soát và kiểm tra chênh lệch.
+        </Typography.Paragraph>
+        {reconciliationRows.length === 0 ? (
+          <Empty description="Chưa có dữ liệu đối chiếu trong kỳ" />
+        ) : (
+          <Table
+            rowKey="key"
+            size="small"
+            scroll={{ x: "max-content" }}
+            pagination={{ pageSize: 10 }}
+            dataSource={reconciliationRows}
+            columns={[
+              {
+                title: "Dịch vụ & Ngày",
+                render: (_, pair) => {
+                  const ref = pair.actual ?? pair.request!;
+                  const code = pair.request ? pairCodeByRecordId.get(pair.request.id) : undefined;
+                  return (
+                    <div>
+                      <Space size={6}>
+                        {code && <Tag color="purple">{code}</Tag>}
+                        <Typography.Text strong>{ref.serviceCode}</Typography.Text>
+                      </Space>
+                      <div>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {ref.occurredOn} · {ref.uom}
+                        </Typography.Text>
+                      </div>
+                    </div>
+                  );
+                },
+              },
+              {
+                title: "Lần ghi 1 · Khách hàng yêu cầu",
+                render: (_, pair) =>
+                  pair.request ? (
+                    <div>
+                      <Typography.Text strong style={{ color: "#722ed1" }}>
+                        {Number(pair.request.quantity)} {pair.request.uom}
+                      </Typography.Text>
+                      <div style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary">
+                          Người nhận: {pair.request.createdByName || "Hệ thống"}
+                        </Typography.Text>
+                      </div>
+                      {pair.request.createdAt && (
+                        <div style={{ fontSize: 12 }}>
+                          <Typography.Text type="secondary">
+                            <DateTimeText value={pair.request.createdAt} />
+                          </Typography.Text>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Typography.Text type="secondary">Ghi nhận trực tiếp</Typography.Text>
+                  ),
+              },
+              {
+                title: "Lần ghi 2 · Thực tế thực hiện",
+                render: (_, pair) =>
+                  pair.actual ? (
+                    <div>
+                      <Typography.Text strong style={{ color: "#0958d9" }}>
+                        {Number(pair.actual.quantity)} {pair.actual.uom}
+                      </Typography.Text>
+                      <div style={{ fontSize: 12 }}>
+                        <Typography.Text type="secondary">
+                          Thực hiện: {pair.actual.createdByName || "Hệ thống"}
+                        </Typography.Text>
+                      </div>
+                      {pair.actual.createdAt && (
+                        <div style={{ fontSize: 12 }}>
+                          <Typography.Text type="secondary">
+                            <DateTimeText value={pair.actual.createdAt} />
+                          </Typography.Text>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Tag color="gold">Chờ thực hiện</Tag>
+                  ),
+              },
+              {
+                title: "Chênh lệch",
+                render: (_, pair) => {
+                  if (!pair.request || !pair.actual) return <Typography.Text type="secondary">—</Typography.Text>;
+                  const diff = Number(pair.actual.quantity) - Number(pair.request.quantity);
+                  if (diff === 0) return <Tag color="green">Khớp 100%</Tag>;
+                  return (
+                    <Tag color={diff > 0 ? "blue" : "orange"}>
+                      {diff > 0 ? `+${diff}` : diff} {pair.actual.uom}
+                    </Tag>
+                  );
+                },
+              },
+              {
+                title: "Xác nhận đối soát",
+                render: (_, pair) => {
+                  const target = pair.actual ?? pair.request!;
+                  if (target.status !== "CONFIRMED") {
+                    return <Tag color="gold">Chờ đối soát</Tag>;
+                  }
+                  return (
+                    <div>
+                      <Tag color="green">Đã đối soát</Tag>
+                      {target.reconciledByName && (
+                        <div style={{ fontSize: 12 }}>
+                          <Typography.Text type="secondary">Duyệt: {target.reconciledByName}</Typography.Text>
+                        </div>
+                      )}
+                      {target.reconciledAt && (
+                        <div style={{ fontSize: 12 }}>
+                          <Typography.Text type="secondary">
+                            <DateTimeText value={target.reconciledAt} />
+                          </Typography.Text>
+                        </div>
+                      )}
+                      {target.reconcileNote && (
+                        <div style={{ fontSize: 12 }}>
+                          <Typography.Text type="secondary">Ghi chú: {target.reconcileNote}</Typography.Text>
+                        </div>
+                      )}
+                    </div>
+                  );
+                },
+              },
+            ]}
+          />
+        )}
+      </Card>
+      <Card title="Tổng hợp sản lượng (Tính cước theo SL thực tế)" loading={summary.isLoading} style={{ marginTop: 16 }}>
         {summary.isError && <Alert type="error" showIcon message={errorMessage(summary.error)} />}
         {!summary.isError && <Table
           rowKey={(row) => `${row.serviceCode}:${row.uom}`}
@@ -926,11 +1201,12 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         </Card>
       )}
       {canRecord && editable && (
-        <Card title="Thêm bản ghi sản lượng mới" style={{ marginTop: 16 }}>
+        <Card id="volume-record-form-card" title="Thêm bản ghi sản lượng mới (Quy trình 2 bước liên kết)" style={{ marginTop: 16 }}>
           <Form
             form={recordForm}
             layout="vertical"
             initialValues={{
+              recordKind: "REQUEST",
               source: "MANUAL",
               quantity: 1,
               occurredOn: dayjs(data.periodFrom),
@@ -938,6 +1214,52 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
             onFinish={submitRecord}
           >
             <Row gutter={12}>
+              <Col xs={24} md={selectedRecordKind === "ACTUAL" ? 12 : 24}>
+                <Form.Item name="recordKind" label="Bước ghi nhận" rules={[{ required: true }]}>
+                  <Select
+                    options={[
+                      { value: "REQUEST", label: "Bước 1: Ghi nhận sản lượng khách hàng yêu cầu (Chờ thực hiện)" },
+                      { value: "ACTUAL", label: "Bước 2: Ghi nhận sản lượng thực tế đã thực hiện" },
+                    ]}
+                    onChange={(kind) => {
+                      if (kind === "REQUEST") {
+                        recordForm.setFieldValue("parentRecordId", undefined);
+                      }
+                    }}
+                  />
+                </Form.Item>
+              </Col>
+              {selectedRecordKind === "ACTUAL" && (
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    name="parentRecordId"
+                    label="Liên kết bản ghi yêu cầu của KH (tùy chọn)"
+                    tooltip="Chọn bản ghi yêu cầu tương ứng để liên kết 2 bản ghi trong nhật ký đối soát"
+                  >
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Chọn bản ghi Yêu cầu KH chưa thực hiện"
+                      options={unlinkedRequestRecords.map((req) => ({
+                        value: req.id,
+                        label: `${pairCodeByRecordId.get(req.id) ?? ""} · ${req.serviceCode} · ${req.occurredOn} · Yêu cầu: ${Number(req.quantity)} ${req.uom}`,
+                      }))}
+                      onChange={(parentId) => {
+                        const req = parentId ? recordById.get(parentId) : undefined;
+                        if (req) {
+                          recordForm.setFieldsValue({
+                            serviceCode: req.serviceCode,
+                            uom: req.uom,
+                            occurredOn: dayjs(req.occurredOn),
+                            quantity: Number(req.quantity),
+                          });
+                        }
+                      }}
+                    />
+                  </Form.Item>
+                </Col>
+              )}
               <Col xs={24} md={8}>
                 <Form.Item name="serviceCode" label="Mã dịch vụ" rules={[{ required: true, message: "Chọn mã dịch vụ" }]}>
                   <Select
@@ -1023,6 +1345,25 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           </Form>
         </Card>
       )}
+      <Modal
+        open={reconcileOpen}
+        title={`Xác nhận đối soát (${pendingRecords.length} bản ghi chờ duyệt)`}
+        okText="Xác nhận đối soát"
+        cancelText="Hủy"
+        okButtonProps={{ loading: confirm.isPending }}
+        onCancel={() => setReconcileOpen(false)}
+        onOk={() => void confirmPending()}
+      >
+        <Typography.Paragraph>
+          Hệ thống sẽ chuyển trạng thái các bản ghi chờ đối soát sang <strong>Đã xác nhận</strong> và ghi nhận nhật ký đối chiếu 2 bên (Yêu cầu KH ↔ Thực tế) vào Audit Log.
+        </Typography.Paragraph>
+        <Input.TextArea
+          rows={3}
+          value={reconcileNote}
+          onChange={(e) => setReconcileNote(e.target.value)}
+          placeholder="Ghi chú đối soát / lý do chênh lệch nếu có (tùy chọn)..."
+        />
+      </Modal>
       <Modal
         open={reasonOpen}
         title="Lý do mở lại kỳ"
