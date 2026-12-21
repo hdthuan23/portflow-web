@@ -14,6 +14,7 @@ import {
   uploadVolumeImport,
   updateRecord,
   lockPeriod,
+  signPeriod,
   releaseHold,
   reopenPeriod,
   fetchActiveContracts,
@@ -118,7 +119,16 @@ export function useDiscardVolumeImport(periodId: string) {
 export function useLockVolumePeriod(periodId: string) {
   const client = useQueryClient();
   return useIdempotentMutation(
-    (_: void, key) => lockPeriod(periodId, key),
+    (otpChallengeId: string | undefined, key) => lockPeriod(periodId, key, otpChallengeId),
+    { onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }) },
+  );
+}
+
+export function useSignVolumePeriod(periodId: string) {
+  const client = useQueryClient();
+  return useIdempotentMutation(
+    (input: { note?: string; otpChallengeId?: string } | undefined, key) =>
+      signPeriod(periodId, input?.note, key, input?.otpChallengeId),
     { onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }) },
   );
 }

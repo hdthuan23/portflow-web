@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Alert,
   App,
@@ -11,7 +11,7 @@ import {
   Tag,
   type MenuProps,
 } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { HistoryOutlined, MoreOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
 
 import {
@@ -21,10 +21,11 @@ import {
   WorkflowProgressCard,
 } from "@/features/workflow";
 import { usePermission } from "@/features/auth";
+import { SigningPanel } from "@/features/esign";
 import { ReasonModal } from "@/shared/components/feedback/ReasonModal";
 import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
 import { DocumentLayout } from "@/shared/components/document/DocumentLayout";
-import { StatusTag } from "@/shared/components/status/StatusTag";
+import { SigningTag, StatusTag } from "@/shared/components/status/StatusTag";
 import { daysFromToday, formatDate, formatDateTime } from "@/shared/lib/format";
 import { errorMessage } from "@/shared/lib/problem";
 
@@ -33,6 +34,7 @@ import type { AttachmentRef, ContractResponse } from "../api/contracts";
 import { AddendumChangesView } from "../components/AddendumChangesView";
 import { AttachmentsPanel } from "../components/AttachmentsPanel";
 import { AddendumDrawer } from "../components/AddendumDrawer";
+import { InlinePdfReviewPanel } from "../components/InlinePdfReviewPanel";
 import { PdfPreviewButton } from "../components/PdfPreviewButton";
 import { LoadErrorResult } from "../components/NotFoundResult";
 import {
@@ -87,7 +89,9 @@ function AddendumDetail({
   const actions = addendumActions(addendum);
   const auditRead = usePermission("Audit.Read");
   const auditReadAll = usePermission("Audit.ReadAll");
+  const canSubmitAddendum = usePermission("Addendum.Submit");
   const services = useServices();
+  const loadAddendumPdf = useCallback(() => fetchAddendumPdf(addendum.id), [addendum.id]);
   const workflow = useWorkflowOfDocument("ADDENDUM", addendum.id);
   const submit = useSubmitAddendum();
   const cancel = useCancelAddendum();
@@ -146,7 +150,7 @@ function AddendumDetail({
           <Alert
             type="success"
             showIcon
-            title={`Applied at ${formatDateTime(addendum.appliedAt)}.`}
+            title={`Đã áp dụng lúc ${formatDateTime(addendum.appliedAt)}.`}
             action={
               <Space direction="vertical" size={4}>
                 <Link to={`/contracts/${contract.id}?tab=terms&at=${addendum.effectiveFrom}`}>
@@ -209,6 +213,9 @@ function AddendumDetail({
               kind="ADDENDUM"
               status={addendum.status === "SUBMITTED" ? "UNDER_REVIEW" : addendum.status}
             />
+            {addendum.requiresESign && addendum.signingState && (
+              <SigningTag state={addendum.signingState} />
+            )}
           </>
         }
         subtitle={`Hiệu lực từ ${formatDate(addendum.effectiveFrom)} · lần gửi ${addendum.revision}`}
@@ -227,7 +234,9 @@ function AddendumDetail({
             {actions.includes("UPDATE") && <Button onClick={() => setEditOpen(true)}>Sửa</Button>}
             <PdfPreviewButton load={() => fetchAddendumPdf(addendum.id)} />
             {(auditRead || auditReadAll) && (
-              <Link to={`/audit/ADDENDUM/${addendum.id}`}>Nhật ký Audit</Link>
+              <Link to={`/audit/ADDENDUM/${addendum.id}`}>
+                <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
+              </Link>
             )}
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
@@ -262,6 +271,19 @@ function AddendumDetail({
                   ),
                 },
                 {
+                  key: "document",
+                  label: "Xem PDF & Ghi chú",
+                  children: (
+                    <InlinePdfReviewPanel
+                      documentType="ADDENDUM"
+                      documentId={addendum.id}
+                      documentNumber={addendum.number}
+                      loadPdf={loadAddendumPdf}
+                      allowCommenting={addendum.status !== "CANCELLED"}
+                    />
+                  ),
+                },
+                {
                   key: "files",
                   label: "Tệp đính kèm",
                   children: (
@@ -269,6 +291,7 @@ function AddendumDetail({
                       <AttachmentsPanel
                         entityType="ADDENDUM"
                         entityId={addendum.id}
+                        documentNumber={addendum.number}
                         attachments={[
                           ...new Map(
                             [...uploadedFiles, ...(addendum.attachments ?? [])].map((file) => [
@@ -281,6 +304,10 @@ function AddendumDetail({
                         onBusyChange={setUploading}
                         onUploaded={(file) => {
                           setUploadedFiles((files) => [...files, file]);
+                          invalidate(addendum.id, contract.id);
+                        }}
+                        onDeleted={(deletedId) => {
+                          setUploadedFiles((files) => files.filter((f) => f.id !== deletedId));
                           invalidate(addendum.id, contract.id);
                         }}
                       />
@@ -297,15 +324,28 @@ function AddendumDetail({
           </Card>
         }
         side={
-          <WorkflowProgressCard
-            documentType="ADDENDUM"
-            documentId={addendum.id}
-            invalidate={[
-              contractKeys.addendum(addendum.id),
-              contractKeys.detail(contract.id),
-              contractKeys.addenda(contract.id),
-            ]}
-          />
+          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+            <WorkflowProgressCard
+              documentType="ADDENDUM"
+              documentId={addendum.id}
+              invalidate={[
+                contractKeys.addendum(addendum.id),
+                contractKeys.detail(contract.id),
+                contractKeys.addenda(contract.id),
+              ]}
+            />
+            {addendum.requiresESign && ["APPROVED", "APPLIED"].includes(addendum.status) && (
+              <SigningPanel
+                documentType="ADDENDUM"
+                documentId={addendum.id}
+                canSend={
+                  addendum.status === "APPROVED" &&
+                  addendum.signingState !== "SIGNED" &&
+                  canSubmitAddendum
+                }
+              />
+            )}
+          </Space>
         }
       />
       {editOpen && (

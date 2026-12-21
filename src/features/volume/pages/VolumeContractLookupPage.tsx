@@ -28,8 +28,8 @@ export function VolumeContractLookupPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Dành cho Phòng Khai thác"
-        description="Danh sách hợp đồng dịch vụ cảng đang hiệu lực (ACTIVE). Dữ liệu được trích xuất trực tiếp từ module Hợp đồng để phục vụ đối chiếu sản lượng. Không hiển thị các trường giá trị tài chính và điều khoản thanh toán nội bộ của Phòng Kinh doanh."
+        title="Dành cho Phòng Khai thác"
+        description="Danh sách hợp đồng dịch vụ cảng đang có hiệu lực, đồng bộ trực tiếp từ phân hệ Hợp đồng để phục vụ đối chiếu sản lượng. Các thông tin giá trị tài chính và điều khoản thanh toán nội bộ của Phòng Kinh doanh được ẩn theo phân quyền."
       />
 
       <Card style={{ marginBottom: 16 }}>
@@ -71,7 +71,7 @@ export function VolumeContractLookupPage() {
             },
             {
               title: "Trạng thái",
-              render: () => <Tag color="green">ĐANG HIỆU LỰC (ACTIVE)</Tag>,
+              render: () => <Tag color="green">Đang hiệu lực</Tag>,
             },
             {
               title: "Thao tác",

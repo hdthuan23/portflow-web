@@ -103,3 +103,7 @@ export function fetchDownloadUrl(id: string): Promise<{ url: string; expiresAt: 
     .get<{ url: string; expiresAt: string }>(`/v1/attachments/${id}/download-url`)
     .then((res) => res.data);
 }
+
+export function deleteAttachment(id: string): Promise<void> {
+  return http.delete(`/v1/attachments/${id}`).then(() => undefined);
+}

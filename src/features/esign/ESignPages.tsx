@@ -27,6 +27,8 @@ import { DateTimeText } from "@/shared/components/data/DateText";
 import { StatusTag } from "@/shared/components/status/StatusTag";
 import { documentTypeLabel, statusLabel } from "@/shared/lib/statusLabels";
 import { WorkflowProgressCard } from "@/features/workflow";
+import { OtpSigningModal } from "./OtpSigningModal";
+import { SIGNING_OTP_HEADER } from "./otp";
 
 type Session = {
   id: string;
@@ -87,6 +89,7 @@ export function SigningPanel({
   const [cancelId, setCancelId] = useState<string>();
   const [reason, setReason] = useState("");
   const [page, setPage] = useState(1);
+  const [otpOpen, setOtpOpen] = useState(false);
   const query = useQuery({
     queryKey: ["signing", documentType, documentId, page],
     queryFn: () =>
@@ -122,15 +125,22 @@ export function SigningPanel({
     },
   );
   const send = useIdempotentMutation(
-    (_: void, key) =>
-      http.post(
-        `/v1/payment-sheets/${documentId}/send-esign`,
-        null,
-        idempotencyHeader(key),
-      ),
+    (otpChallengeId: string, key) => {
+      const endpoint =
+        documentType === "ADDENDUM"
+          ? `/v1/addenda/${documentId}/send-esign`
+          : `/v1/payment-sheets/${documentId}/send-esign`;
+      return http.post(endpoint, null, {
+        headers: {
+          ...idempotencyHeader(key).headers,
+          [SIGNING_OTP_HEADER]: otpChallengeId,
+        },
+      });
+    },
     {
       onSuccess: () => {
-        message.success("Đã gửi yêu cầu ký");
+        setOtpOpen(false);
+        message.success("Đã xác thực OTP và gửi yêu cầu ký");
         refresh();
       },
       onError: (e) => message.error(errorMessage(e)),
@@ -175,7 +185,7 @@ export function SigningPanel({
           <Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>
             Làm mới
           </Button>
-          {canSend && documentType === "PAYMENT_SHEET" && (
+          {canSend && (documentType === "PAYMENT_SHEET" || documentType === "ADDENDUM") && (
             <Button
               type="primary"
               icon={<FileProtectOutlined aria-hidden />}
@@ -183,7 +193,7 @@ export function SigningPanel({
               disabled={page !== 1 || active || !query.data || query.isError}
               onClick={() => {
                 if (send.isSuccess) send.resetKey();
-                send.mutate();
+                setOtpOpen(true);
               }}
             >
               Gửi ký
@@ -348,6 +358,17 @@ export function SigningPanel({
           rows={4}
         />
       </Modal>
+      <OtpSigningModal
+        open={otpOpen}
+        documentType={documentType}
+        documentId={documentId}
+        title="Xác thực OTP trước khi gửi ký điện tử"
+        confirmLabel="Xác nhận OTP & Gửi ký"
+        onCancel={() => setOtpOpen(false)}
+        onVerified={async (challengeId) => {
+          await send.mutateAsync(challengeId);
+        }}
+      />
     </Space>
   );
 }

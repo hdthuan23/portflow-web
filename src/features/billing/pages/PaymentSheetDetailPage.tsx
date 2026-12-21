@@ -194,6 +194,18 @@ export function PaymentSheetDetailPage() {
               label: "Tổng thanh toán",
               children: `${formatNumber(sheet.grandTotal)} ${sheet.currency}`,
             },
+            {
+              key: "createdBy",
+              label: "Người lập bảng",
+              children: detail.data.createdByName ?? "—",
+            },
+            {
+              key: "reconciledBy",
+              label: "Người ký xác nhận đối soát",
+              children: detail.data.reconciledByName
+                ? `${detail.data.reconciledByName} (Đã xác nhận chịu trách nhiệm)`
+                : "Chưa xác nhận đối soát",
+            },
             ...(parentId
               ? [
                   {

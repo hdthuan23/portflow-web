@@ -1,5 +1,6 @@
 import { http } from "@/shared/lib/http";
 import { idempotencyHeader } from "@/shared/hooks/useIdempotentMutation";
+import { SIGNING_OTP_HEADER } from "@/features/esign";
 
 export type PeriodStatus = "OPEN" | "LOCKED" | "REOPENED";
 export type VolumeRecordStatus = "PENDING_RECONCILE" | "CONFIRMED";
@@ -16,6 +17,7 @@ export interface RecordRequest {
   serviceCode: string;
   occurredOn: string;
   quantity: number;
+  customerReportedQuantity?: number | null;
   uom: string;
   source: VolumeRecordSource;
   importBatchId?: string;
@@ -27,6 +29,10 @@ export interface RecordRequest {
 export interface VolumeRecord extends RecordRequest {
   id: string;
   version?: number;
+  discrepancy?: number | null;
+  confirmedBy?: string | null;
+  confirmedByName?: string | null;
+  confirmedAt?: string | null;
 }
 
 export interface RecordPage {
@@ -82,6 +88,12 @@ export interface PeriodResponse {
   lockSeq: number;
   lockedAt?: string | null;
   lockedBy?: string | null;
+  lockedByName?: string | null;
+  signedBy?: string | null;
+  signedByName?: string | null;
+  signedAt?: string | null;
+  signatureHash?: string | null;
+  discrepancyCount?: number;
   reopenCount?: number;
   lastReopenReason?: string | null;
   version?: number;
@@ -174,9 +186,40 @@ export function discardVolumeImport(batchId: string, key: string): Promise<void>
   return http.post(`/v1/volume-imports/${batchId}/discard`, undefined, idempotencyHeader(key)).then(() => undefined);
 }
 
-export function lockPeriod(id: string, key: string): Promise<PeriodResponse> {
+export function lockPeriod(id: string, key: string, otpChallengeId?: string): Promise<PeriodResponse> {
   return http
-    .post<PeriodResponse>(`/v1/volume-periods/${id}/lock`, undefined, idempotencyHeader(key))
+    .post<PeriodResponse>(`/v1/volume-periods/${id}/lock`, undefined, {
+      headers: {
+        ...idempotencyHeader(key).headers,
+        ...(otpChallengeId ? { [SIGNING_OTP_HEADER]: otpChallengeId } : {}),
+      },
+    })
+    .then((res) => res.data);
+}
+
+export function signPeriod(
+  id: string,
+  note: string | undefined,
+  key: string,
+  otpChallengeId?: string,
+): Promise<PeriodResponse> {
+  return http
+    .post<PeriodResponse>(
+      `/v1/volume-periods/${id}/sign`,
+      { note },
+      {
+        headers: {
+          ...idempotencyHeader(key).headers,
+          ...(otpChallengeId ? { [SIGNING_OTP_HEADER]: otpChallengeId } : {}),
+        },
+      },
+    )
+    .then((res) => res.data);
+}
+
+export function fetchVolumePeriodPdf(id: string): Promise<Blob> {
+  return http
+    .get<Blob>(`/v1/volume-periods/${id}/pdf`, { responseType: "blob" })
     .then((res) => res.data);
 }
 

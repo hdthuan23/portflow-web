@@ -17,6 +17,7 @@ import {
   Select,
   Space,
   Spin,
+  Switch,
   Table,
   Tag,
   Typography,
@@ -24,17 +25,23 @@ import {
 } from "antd";
 import {
   ArrowLeftOutlined,
+  CheckCircleOutlined,
   DownloadOutlined,
+  EditOutlined,
   FileExcelOutlined,
   FilePdfOutlined,
+  HistoryOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   UploadOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import dayjs, { type Dayjs } from "dayjs";
 
 import { usePermission } from "@/features/auth";
+import { OtpSigningModal } from "@/features/esign";
 import { DateTimeText } from "@/shared/components/data/DateText";
 import { PageHeader } from "@/shared/components/page/PageHeader";
 import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
@@ -49,6 +56,8 @@ import {
   useUploadVolumeImport,
   useVolumePeriods,
   useLockVolumePeriod,
+  useSignVolumePeriod,
+  useUpdateVolumeRecord,
   useReleaseVolumeHold,
   useReopenVolumePeriod,
   useVolumePeriod,
@@ -56,7 +65,13 @@ import {
   useActiveContracts,
 } from "../hooks/useVolume";
 import { useContract, useServices } from "@/features/contracts/hooks/useContracts";
-import type { PeriodStatus, RecordRequest, VolumeImportBatch } from "../api/volume";
+import {
+  fetchVolumePeriodPdf,
+  type PeriodStatus,
+  type RecordRequest,
+  type VolumeImportBatch,
+  type VolumeRecord,
+} from "../api/volume";
 
 interface PeriodForm {
   contractId: string;
@@ -549,13 +564,14 @@ function CreatePeriod() {
 
 function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const period = useVolumePeriod(periodId);
   const canRecord = usePermission("Volume.Record");
   const canImport = usePermission("Volume.Import");
   const canLock = usePermission("Volume.Lock");
   const canReopen = usePermission("Volume.ReopenPeriod");
   const canHold = usePermission("PaymentSheet.Submit");
+  const canReadAudit = usePermission("Audit.Read") || usePermission("Audit.ReadAll");
   const batch = useBatchVolumeRecords(periodId);
   const uploadImport = useUploadVolumeImport(periodId);
   const commitImport = useCommitVolumeImport(periodId);
@@ -563,6 +579,8 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const confirm = useConfirmVolumeRecords(periodId);
   const summary = useVolumeSummary(periodId);
   const lock = useLockVolumePeriod(periodId);
+  const signPeriodMutation = useSignVolumePeriod(periodId);
+  const updateRecordMutation = useUpdateVolumeRecord(periodId);
   const reopen = useReopenVolumePeriod(periodId);
   const acquireHold = useAcquireVolumeHold(periodId);
   const releaseHold = useReleaseVolumeHold(periodId);
@@ -587,11 +605,22 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   }, [contractQuery.data?.services, catalogQuery.data]);
 
   const [recordForm] = Form.useForm<RecordForm>();
+  const [editForm] = Form.useForm<{
+    quantity: number;
+    customerReportedQuantity?: number | null;
+    note?: string;
+  }>();
+  const editPortQty = Form.useWatch("quantity", editForm);
+  const editCustomerQty = Form.useWatch("customerReportedQuantity", editForm);
   const selectedServiceCode = Form.useWatch("serviceCode", recordForm);
   const currentService = contractServices.find((item) => item.value === selectedServiceCode);
   const [holdForm] = Form.useForm<{ sheetId: string }>();
   const [reasonOpen, setReasonOpen] = useState(false);
   const [importBatch, setImportBatch] = useState<VolumeImportBatch | null>(null);
+  const [onlyDiscrepancies, setOnlyDiscrepancies] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<VolumeRecord | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [otpAction, setOtpAction] = useState<"sign" | "lock" | null>(null);
 
   if (period.isLoading) return <Spin />;
   if (period.isError || !period.data) {
@@ -601,6 +630,69 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const editable = data.status !== "LOCKED";
   const records = data.records ?? [];
   const pendingRecords = records.filter((record) => record.status === "PENDING_RECONCILE");
+  const mismatchedRecords = records.filter(
+    (r) =>
+      r.customerReportedQuantity !== null &&
+      r.customerReportedQuantity !== undefined &&
+      Number(r.quantity) !== Number(r.customerReportedQuantity),
+  );
+  const displayedRecords = onlyDiscrepancies ? mismatchedRecords : records;
+
+  const downloadVolumePdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const blob = await fetchVolumePeriodPdf(data.id);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener");
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      message.error(errorMessage(error));
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  const doSignPeriod = () => setOtpAction("sign");
+
+  const openEditRecord = (record: VolumeRecord) => {
+    setEditingRecord(record);
+    editForm.setFieldsValue({
+      quantity: Number(record.quantity),
+      customerReportedQuantity:
+        record.customerReportedQuantity !== null && record.customerReportedQuantity !== undefined
+          ? Number(record.customerReportedQuantity)
+          : undefined,
+      note: record.note ?? "",
+    });
+  };
+
+  const saveEditRecord = async () => {
+    if (!editingRecord) return;
+    try {
+      const values = await editForm.validateFields();
+      await updateRecordMutation.mutateAsync({
+        recordId: editingRecord.id,
+        version: editingRecord.version ?? 0,
+        record: {
+          serviceCode: editingRecord.serviceCode,
+          occurredOn: editingRecord.occurredOn,
+          quantity: Number(values.quantity),
+          customerReportedQuantity:
+            values.customerReportedQuantity === undefined || values.customerReportedQuantity === null
+              ? null
+              : Number(values.customerReportedQuantity),
+          uom: editingRecord.uom,
+          note: values.note?.trim() || undefined,
+        },
+      });
+      updateRecordMutation.resetKey();
+      setEditingRecord(null);
+      message.success("Đã cập nhật số liệu đối soát.");
+    } catch (error) {
+      if (error && typeof error === "object" && "errorFields" in error) return;
+      message.error(errorMessage(error));
+    }
+  };
 
   const confirmPending = async () => {
     try {
@@ -638,22 +730,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
     }
   };
 
-  const doLock = () =>
-    modal.confirm({
-      title: "Khóa kỳ sản lượng?",
-      content: "Sau khi khóa, dữ liệu trong kỳ sẽ không thể chỉnh sửa. Backend sẽ kiểm tra các dòng chưa đối soát.",
-      okText: "Khóa kỳ",
-      cancelText: "Hủy",
-      onOk: async () => {
-        try {
-          await lock.mutateAsync();
-          lock.resetKey();
-          message.success("Đã khóa kỳ sản lượng.");
-        } catch (error) {
-          message.error(errorMessage(error));
-        }
-      },
-    });
+  const doLock = () => setOtpAction("lock");
 
   const doReopen = async (reason: string) => {
     try {
@@ -742,9 +819,27 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
             <Button icon={<ReloadOutlined />} onClick={() => void period.refetch()}>
               Tải lại
             </Button>
-            <Link to={`/audit/VOLUME_PERIOD/${encodeURIComponent(data.id)}`}>
-              <Button>Xem audit</Button>
-            </Link>
+            <Button
+              icon={<FilePdfOutlined />}
+              loading={downloadingPdf}
+              onClick={() => void downloadVolumePdf()}
+            >
+              Biên bản ký (PDF)
+            </Button>
+            {canLock && (
+              <Button
+                icon={<SafetyCertificateOutlined />}
+                loading={signPeriodMutation.isPending}
+                onClick={doSignPeriod}
+              >
+                {data.signedAt ? "Ký lại xác nhận" : "Ký xác nhận"}
+              </Button>
+            )}
+            {canReadAudit && (
+              <Link to={`/audit/VOLUME_PERIOD/${encodeURIComponent(data.id)}`}>
+                <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
+              </Link>
+            )}
             {data.status === "LOCKED" && canReopen && (
               <Button onClick={() => setReasonOpen(true)} loading={reopen.isPending}>
                 Mở lại kỳ
@@ -776,16 +871,52 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         <Col xs={24} lg={9}>
           <Card title="Thông tin kỳ">
             <Descriptions column={1} size="small">
-              <Descriptions.Item label="Hợp đồng">{contractNames[data.contractId] ?? data.contractId}</Descriptions.Item>
-              <Descriptions.Item label="Khách hàng">{customerNames[data.customerId] ?? data.customerId}</Descriptions.Item>
+              <Descriptions.Item label="Hợp đồng">
+                {contractQuery.data
+                  ? `${contractQuery.data.number} – ${contractQuery.data.title}`
+                  : (contractNames[data.contractId] ?? data.contractId)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Khách hàng">
+                {contractQuery.data?.customerName ?? customerNames[data.customerId] ?? data.customerId}
+              </Descriptions.Item>
               <Descriptions.Item label="Trạng thái">
                 <Tag color={data.status === "LOCKED" ? "green" : data.status === "REOPENED" ? "orange" : "blue"}>{statusLabels[data.status]}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Lock sequence">{data.lockSeq}</Descriptions.Item>
-              <Descriptions.Item label="Pending">
+              <Descriptions.Item label="Lần khóa kỳ">{data.lockSeq}</Descriptions.Item>
+              <Descriptions.Item label="Chờ đối soát">
                 {data.pendingCount ?? records.filter((record) => record.status === "PENDING_RECONCILE").length}
               </Descriptions.Item>
               {data.lockedAt && <Descriptions.Item label="Khóa lúc"><DateTimeText value={data.lockedAt} /></Descriptions.Item>}
+              <Descriptions.Item label="Chữ ký xác nhận">
+                {data.signedAt ? (
+                  <Space direction="vertical" size={2}>
+                    <Tag color="green" icon={<SafetyCertificateOutlined />}>
+                      {data.signedByName ?? "Đã ký xác nhận"}
+                    </Tag>
+                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                      <DateTimeText value={data.signedAt} />
+                    </Typography.Text>
+                    {data.signatureHash && (
+                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                        SHA-256: <code>{data.signatureHash.slice(0, 14)}…</code>
+                      </Typography.Text>
+                    )}
+                  </Space>
+                ) : (
+                  <Tag color="default">Chưa ký xác nhận</Tag>
+                )}
+              </Descriptions.Item>
+              <Descriptions.Item label="Dòng chênh lệch">
+                {mismatchedRecords.length > 0 ? (
+                  <Tag color="error" icon={<WarningOutlined />}>
+                    {mismatchedRecords.length} dòng bị lệch
+                  </Tag>
+                ) : (
+                  <Tag color="green" icon={<CheckCircleOutlined />}>
+                    Không có chênh lệch
+                  </Tag>
+                )}
+              </Descriptions.Item>
               {data.lastReopenReason && <Descriptions.Item label="Lý do mở lại">{data.lastReopenReason}</Descriptions.Item>}
             </Descriptions>
             {data.holds && data.holds.length > 0 && (
@@ -803,26 +934,109 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           </Card>
         </Col>
         <Col xs={24} lg={15}>
-          <Card title="Bản ghi sản lượng">
-            {records.length === 0 ? (
-              <Empty description="Chưa có bản ghi" />
+          <Card
+            title={
+              <Space wrap>
+                <span>Bản ghi sản lượng & Đối soát</span>
+                {mismatchedRecords.length > 0 && (
+                  <Tag color="error" icon={<WarningOutlined />}>
+                    {mismatchedRecords.length} dòng chênh lệch
+                  </Tag>
+                )}
+              </Space>
+            }
+            extra={
+              <Space>
+                <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                  Chỉ hiện dòng bị lệch
+                </Typography.Text>
+                <Switch
+                  size="small"
+                  checked={onlyDiscrepancies}
+                  onChange={setOnlyDiscrepancies}
+                />
+              </Space>
+            }
+          >
+            {mismatchedRecords.length > 0 && (
+              <Alert
+                type="error"
+                showIcon
+                icon={<WarningOutlined />}
+                style={{ marginBottom: 12 }}
+                title={`Phát hiện ${mismatchedRecords.length} dòng sản lượng lệch giữa Cảng và Khách hàng báo!`}
+                description="Các dòng tô đỏ bên dưới đang chênh lệch số liệu (ví dụ: Cảng ghi 10 cont, Khách hàng báo 8 cont). Vui lòng kiểm tra, chỉnh sửa đối soát và ký xác nhận trước khi khóa kỳ."
+              />
+            )}
+            {displayedRecords.length === 0 ? (
+              <Empty description={onlyDiscrepancies ? "Không có dòng nào bị lệch" : "Chưa có bản ghi"} />
             ) : (
               <Table
                 rowKey="id"
                 size="small"
                 scroll={{ x: "max-content" }}
-                dataSource={records}
+                dataSource={displayedRecords}
                 pagination={{ pageSize: 10 }}
+                onRow={(record) => {
+                  const hasDiff =
+                    record.customerReportedQuantity !== null &&
+                    record.customerReportedQuantity !== undefined &&
+                    Number(record.quantity) !== Number(record.customerReportedQuantity);
+                  return {
+                    style: hasDiff
+                      ? { backgroundColor: "#fff2f0", fontWeight: 500 }
+                      : undefined,
+                  };
+                }}
                 columns={[
                   { title: "Dịch vụ", dataIndex: "serviceCode" },
                   { title: "Ngày", dataIndex: "occurredOn" },
-                  { title: "SL", dataIndex: "quantity", render: (val: number | string) => Number(val) },
-                  { title: "UOM", dataIndex: "uom" },
                   {
-                    title: "Nguồn",
-                    dataIndex: "source",
-                    render: (source: string) =>
-                      source === "API" ? <Tag color="blue">Hệ thống (API)</Tag> : <Tag>Thủ công</Tag>,
+                    title: "Cảng ghi nhận",
+                    dataIndex: "quantity",
+                    align: "right" as const,
+                    render: (val: number | string, row: VolumeRecord) => (
+                      <Typography.Text strong>
+                        {Number(val)} {row.uom}
+                      </Typography.Text>
+                    ),
+                  },
+                  {
+                    title: "Khách hàng báo",
+                    dataIndex: "customerReportedQuantity",
+                    align: "right" as const,
+                    render: (val: number | string | null | undefined, row: VolumeRecord) =>
+                      val === null || val === undefined ? (
+                        <Typography.Text type="secondary">—</Typography.Text>
+                      ) : (
+                        <span>
+                          {Number(val)} {row.uom}
+                        </span>
+                      ),
+                  },
+                  {
+                    title: "Chênh lệch",
+                    key: "discrepancy",
+                    render: (_: unknown, row: VolumeRecord) => {
+                      if (row.customerReportedQuantity === null || row.customerReportedQuantity === undefined) {
+                        return <Typography.Text type="secondary">Chưa đối chiếu</Typography.Text>;
+                      }
+                      const diff = Number(row.quantity) - Number(row.customerReportedQuantity);
+                      if (diff === 0) {
+                        return (
+                          <Tag color="green" icon={<CheckCircleOutlined />}>
+                            Khớp
+                          </Tag>
+                        );
+                      }
+                      const sign = diff > 0 ? "+" : "";
+                      return (
+                        <Tag color="error" icon={<WarningOutlined />} style={{ fontWeight: 600 }}>
+                          Lệch {sign}
+                          {Number(diff.toFixed(3))} {row.uom}
+                        </Tag>
+                      );
+                    },
                   },
                   {
                     title: "Trạng thái",
@@ -832,6 +1046,34 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                       return <Tag color={cfg.color}>{cfg.label}</Tag>;
                     },
                   },
+                  {
+                    title: "Người ký xác nhận",
+                    dataIndex: "confirmedByName",
+                    render: (name: string | null | undefined) =>
+                      name ? (
+                        <Tag color="cyan">{name}</Tag>
+                      ) : (
+                        <Typography.Text type="secondary">—</Typography.Text>
+                      ),
+                  },
+                  ...(canRecord && editable
+                    ? [
+                        {
+                          title: "Đối soát",
+                          key: "actions",
+                          render: (_: unknown, row: VolumeRecord) => (
+                            <Button
+                              size="small"
+                              type="link"
+                              icon={<EditOutlined />}
+                              onClick={() => openEditRecord(row)}
+                            >
+                              Đối soát
+                            </Button>
+                          ),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             )}
@@ -848,7 +1090,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           dataSource={summary.data?.services ?? []}
           columns={[
             { title: "Dịch vụ", dataIndex: "serviceCode" },
-            { title: "UOM", dataIndex: "uom" },
+            { title: "ĐVT", dataIndex: "uom" },
             { title: "Tổng", dataIndex: "total" },
           ]}
         />}
@@ -977,12 +1219,12 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                   name="quantity"
                   label="Số lượng"
                   tooltip={currentService?.hint}
-                  rules={[{ required: true, type: "number", min: 1, message: "Nhập số lượng > 0" }]}
+                  rules={[{ required: true, type: "number", min: 0.001, message: "Nhập số lượng > 0" }]}
                 >
                   <InputNumber
                     style={{ width: "100%" }}
-                    min={1}
-                    placeholder="Nhập số lượng"
+                    min={0.001}
+                    placeholder="Nhập số lượng thực tế tại cảng"
                     addonAfter={currentService?.uom}
                   />
                 </Form.Item>
@@ -1044,6 +1286,90 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           <Typography.Text type="danger">Kỳ đang bị Billing Hold nên không thể mở lại.</Typography.Text>
         )}
       </Modal>
+      <Modal
+        open={!!editingRecord}
+        title={
+          editingRecord
+            ? `Đối soát số liệu với Khách hàng · ${editingRecord.serviceCode} (${editingRecord.occurredOn})`
+            : "Đối soát số liệu với Khách hàng"
+        }
+        okText="Lưu đối soát"
+        cancelText="Hủy"
+        confirmLoading={updateRecordMutation.isPending}
+        onCancel={() => setEditingRecord(null)}
+        onOk={() => void saveEditRecord()}
+      >
+        <Form form={editForm} layout="vertical">
+          <Form.Item
+            name="quantity"
+            label="Số lượng Cảng ghi nhận"
+            rules={[{ required: true, type: "number", min: 0.001, message: "Nhập số lượng > 0" }]}
+          >
+            <InputNumber style={{ width: "100%" }} min={0.001} addonAfter={editingRecord?.uom} />
+          </Form.Item>
+          <Form.Item
+            name="customerReportedQuantity"
+            label="Số lượng Khách hàng gửi qua (đối chiếu)"
+            extra="Nhập số liệu trong bảng kê phía khách hàng gửi qua. Nếu khác số cảng ghi nhận, dòng sẽ tự động tô đỏ cảnh báo lệch."
+          >
+            <InputNumber style={{ width: "100%" }} min={0} placeholder="Nhập số liệu khách hàng báo..." addonAfter={editingRecord?.uom} />
+          </Form.Item>
+          {editCustomerQty !== undefined && editCustomerQty !== null && editPortQty !== undefined && editPortQty !== null && (
+            <div style={{ marginBottom: 16 }}>
+              {Number(editPortQty) === Number(editCustomerQty) ? (
+                <Alert type="success" showIcon title="Hai bên đã khớp số liệu." />
+              ) : (
+                <Alert
+                  type="error"
+                  showIcon
+                  title={`Đang lệch ${Number(editPortQty) > Number(editCustomerQty) ? "+" : ""}${Number((Number(editPortQty) - Number(editCustomerQty)).toFixed(3))} ${editingRecord?.uom ?? ""} so với số khách hàng báo!`}
+                />
+              )}
+            </div>
+          )}
+          <Form.Item name="note" label="Ghi chú đối soát / căn cứ phiếu EIR">
+            <Input.TextArea rows={3} placeholder="Ghi rõ lý do điều chỉnh hoặc số phiếu EIR đối chiếu..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+      <OtpSigningModal
+        open={otpAction !== null}
+        documentType="VOLUME_PERIOD"
+        documentId={data.id}
+        documentNumber={
+          contractQuery.data
+            ? `${contractQuery.data.number} (${data.periodFrom} - ${data.periodTo})`
+            : `${data.periodFrom} - ${data.periodTo}`
+        }
+        title={
+          otpAction === "lock"
+            ? "Xác thực OTP để Khóa & Ký chốt kỳ sản lượng"
+            : "Xác thực OTP để Ký xác nhận số liệu sản lượng"
+        }
+        description={
+          otpAction === "lock"
+            ? "Sau khi xác thực OTP và khóa kỳ, dữ liệu sản lượng sẽ bị cố định kèm chữ ký xác nhận trách nhiệm của bạn."
+            : "Xác thực bằng mã OTP 6 số gửi về điện thoại để ghi nhận chữ ký xác nhận trách nhiệm lên Biên bản Sản lượng."
+        }
+        confirmLabel={otpAction === "lock" ? "Xác nhận OTP & Khóa kỳ" : "Xác nhận OTP & Ký"}
+        onCancel={() => setOtpAction(null)}
+        onVerified={async (challengeId) => {
+          try {
+            if (otpAction === "lock") {
+              await lock.mutateAsync(challengeId);
+              lock.resetKey();
+              message.success("Đã xác thực OTP và khóa kỳ sản lượng.");
+            } else {
+              await signPeriodMutation.mutateAsync({ otpChallengeId: challengeId });
+              signPeriodMutation.resetKey();
+              message.success("Đã xác thực OTP và ký xác nhận chịu trách nhiệm số liệu sản lượng.");
+            }
+            setOtpAction(null);
+          } catch (error) {
+            message.error(errorMessage(error));
+          }
+        }}
+      />
     </>
   );
 }

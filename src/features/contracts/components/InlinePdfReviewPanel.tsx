@@ -1,0 +1,314 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Input,
+  List,
+  Row,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+} from "antd";
+import {
+  CheckCircleOutlined,
+  DownloadOutlined,
+  ExportOutlined,
+  MessageOutlined,
+  ReloadOutlined,
+  SafetyCertificateOutlined,
+  SendOutlined,
+} from "@ant-design/icons";
+
+import { RelativeTime } from "@/shared/components/data/DateText";
+import { errorMessage } from "@/shared/lib/problem";
+import type { ContractPdf } from "../api/pdf";
+import {
+  addReviewNote,
+  fetchReviewNotes,
+  toggleResolveReviewNote,
+} from "../api/reviewNotes";
+
+interface Props {
+  documentType: "CONTRACT" | "ADDENDUM";
+  documentId: string;
+  documentNumber: string;
+  loadPdf: () => Promise<ContractPdf>;
+  allowCommenting?: boolean;
+}
+
+export function InlinePdfReviewPanel({
+  documentType,
+  documentId,
+  documentNumber,
+  loadPdf,
+  allowCommenting = true,
+}: Props) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pdfMeta, setPdfMeta] = useState<ContractPdf | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(true);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const [sectionRef, setSectionRef] = useState("");
+  const [content, setContent] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    setPdfLoading(true);
+    setPdfError(null);
+    loadPdf()
+      .then((pdf) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(pdf.content);
+        setPdfMeta(pdf);
+        setPdfUrl(objectUrl);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setPdfError(errorMessage(error));
+      })
+      .finally(() => {
+        if (active) setPdfLoading(false);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [documentId, reloadTick, loadPdf]);
+
+  const notesKey = ["review-notes", documentType, documentId];
+  const notesQuery = useQuery({
+    queryKey: notesKey,
+    queryFn: () => fetchReviewNotes(documentType, documentId),
+  });
+
+  const addMutation = useMutation({
+    mutationFn: () =>
+      addReviewNote(documentType, documentId, {
+        sectionRef: sectionRef.trim() || undefined,
+        content: content.trim(),
+      }),
+    onSuccess: () => {
+      setSectionRef("");
+      setContent("");
+      message.success("Đã thêm ghi chú chỉnh sửa");
+      void queryClient.invalidateQueries({ queryKey: notesKey });
+    },
+    onError: (err) => message.error(errorMessage(err)),
+  });
+
+  const resolveMutation = useMutation({
+    mutationFn: ({ noteId, resolved }: { noteId: string; resolved: boolean }) =>
+      toggleResolveReviewNote(documentType, documentId, noteId, resolved),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notesKey });
+    },
+    onError: (err) => message.error(errorMessage(err)),
+  });
+
+  const downloadPdf = () => {
+    if (!pdfUrl) return;
+    const link = document.createElement("a");
+    link.href = pdfUrl;
+    link.download = `${documentNumber.replace(/\//g, "-")}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const openNotesCount = (notesQuery.data ?? []).filter((n) => !n.resolved).length;
+
+  return (
+    <Row gutter={[16, 16]}>
+      <Col xs={24} xl={15}>
+        <Card
+          size="small"
+          title={
+            <Space wrap>
+              <span>Tài liệu trực tiếp ({documentNumber})</span>
+              {pdfMeta &&
+                (pdfMeta.draft ? (
+                  <Tag color="gold">Bản dự thảo</Tag>
+                ) : (
+                  <Tag color="green" icon={<SafetyCertificateOutlined />}>
+                    Bản chính khóa cứng
+                  </Tag>
+                ))}
+            </Space>
+          }
+          extra={
+            <Space size="small">
+              <Button
+                size="small"
+                icon={<ReloadOutlined />}
+                onClick={() => setReloadTick((t) => t + 1)}
+                loading={pdfLoading}
+              >
+                Tải lại
+              </Button>
+              <Button
+                size="small"
+                icon={<DownloadOutlined />}
+                disabled={!pdfUrl}
+                onClick={downloadPdf}
+              >
+                Tải về
+              </Button>
+              <Button
+                size="small"
+                icon={<ExportOutlined />}
+                disabled={!pdfUrl}
+                onClick={() => pdfUrl && window.open(pdfUrl, "_blank", "noopener")}
+              >
+                Mở tab mới
+              </Button>
+            </Space>
+          }
+        >
+          {pdfMeta?.sha256 && (
+            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+              Mã kiểm tra toàn vẹn (SHA-256): <code>{pdfMeta.sha256}</code>
+            </Typography.Paragraph>
+          )}
+          {pdfLoading ? (
+            <div style={{ textAlign: "center", padding: "80px 0" }}>
+              <Spin tip="Đang tải tài liệu PDF..." />
+            </div>
+          ) : pdfError ? (
+            <Alert type="error" showIcon title="Không thể hiển thị PDF trực tiếp" description={pdfError} />
+          ) : pdfUrl ? (
+            <iframe
+              title={`Xem PDF ${documentNumber}`}
+              src={pdfUrl}
+              style={{
+                width: "100%",
+                height: 680,
+                border: "1px solid #d9d9d9",
+                borderRadius: 6,
+                background: "#f5f5f5",
+              }}
+            />
+          ) : null}
+        </Card>
+      </Col>
+      <Col xs={24} xl={9}>
+        <Card
+          size="small"
+          title={
+            <Space>
+              <MessageOutlined />
+              <span>Ghi chú chỉnh sửa</span>
+              {openNotesCount > 0 && <Tag color="orange">{openNotesCount} chưa xử lý</Tag>}
+            </Space>
+          }
+        >
+          {allowCommenting && (
+            <Space direction="vertical" style={{ width: "100%", marginBottom: 16 }} size={8}>
+              <Input
+                placeholder="Vị trí / Điều khoản (vd: Điều 4 - Thanh toán)"
+                value={sectionRef}
+                maxLength={120}
+                onChange={(e) => setSectionRef(e.target.value)}
+              />
+              <Input.TextArea
+                rows={3}
+                placeholder="Nhập góp ý chỉnh sửa trực tiếp khi xem tài liệu..."
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                block
+                loading={addMutation.isPending}
+                disabled={content.trim().length < 3}
+                onClick={() => addMutation.mutate()}
+              >
+                Lưu ghi chú chỉnh sửa
+              </Button>
+            </Space>
+          )}
+          {notesQuery.isLoading ? (
+            <Spin />
+          ) : (notesQuery.data ?? []).length === 0 ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="Chưa có ghi chú chỉnh sửa nào cho tài liệu này."
+            />
+          ) : (
+            <List
+              size="small"
+              dataSource={notesQuery.data}
+              renderItem={(note) => (
+                <List.Item
+                  style={{
+                    opacity: note.resolved ? 0.65 : 1,
+                    background: note.resolved ? "#fafafa" : "#fffbe6",
+                    borderRadius: 6,
+                    padding: "8px 10px",
+                    marginBottom: 8,
+                    border: note.resolved ? "1px solid #f0f0f0" : "1px solid #ffe58f",
+                  }}
+                >
+                  <div style={{ width: "100%" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Typography.Text strong style={{ fontSize: 13 }}>
+                        {note.authorName}
+                      </Typography.Text>
+                      <Button
+                        size="small"
+                        type={note.resolved ? "default" : "link"}
+                        icon={<CheckCircleOutlined />}
+                        loading={resolveMutation.isPending}
+                        onClick={() =>
+                          resolveMutation.mutate({ noteId: note.id, resolved: !note.resolved })
+                        }
+                      >
+                        {note.resolved ? "Mở lại" : "Đã sửa"}
+                      </Button>
+                    </div>
+                    {note.sectionRef && (
+                      <div style={{ marginBottom: 4 }}>
+                        <Tag color="blue">{note.sectionRef}</Tag>
+                      </div>
+                    )}
+                    <Typography.Paragraph
+                      style={{
+                        marginBottom: 4,
+                        whiteSpace: "pre-wrap",
+                        textDecoration: note.resolved ? "line-through" : "none",
+                      }}
+                    >
+                      {note.content}
+                    </Typography.Paragraph>
+                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                      <RelativeTime value={note.createdAt} />
+                      {note.resolved ? " · Đã xử lý" : ""}
+                    </Typography.Text>
+                  </div>
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
+      </Col>
+    </Row>
+  );
+}

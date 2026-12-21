@@ -50,6 +50,8 @@ export interface PendingCorrection {
 export interface PaymentSheetDetail {
   contractNumber?: string | null;
   customerName?: string | null;
+  createdByName?: string | null;
+  reconciledByName?: string | null;
   pendingCorrection?: PendingCorrection | null;
   sheet: PaymentSheet;
   lines: PaymentSheetLine[];

@@ -48,6 +48,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/login", element: <LoginPage /> },
       { path: "/auth/callback", element: <AuthCallbackPage /> },
+      { path: "/sms-inbox", element: lazyPage(esign, "SmsInboxPage") },
       {
         element: <RequireAuth />,
         children: [

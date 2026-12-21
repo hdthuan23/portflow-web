@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   App,
   Button,
@@ -13,7 +13,7 @@ import {
   Typography,
   type MenuProps,
 } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { HistoryOutlined, MoreOutlined } from "@ant-design/icons";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { usePermission } from "@/features/auth";
@@ -34,6 +34,7 @@ import { AddendaTab } from "../components/AddendaTab";
 import { AddendumDrawer } from "../components/AddendumDrawer";
 import { AttachmentsPanel } from "../components/AttachmentsPanel";
 import { ContractStatusBanner } from "../components/ContractStatusBanner";
+import { InlinePdfReviewPanel } from "../components/InlinePdfReviewPanel";
 import { PdfPreviewButton } from "../components/PdfPreviewButton";
 import { LoadErrorResult } from "../components/NotFoundResult";
 import { ServicesTable } from "../components/ServicesTable";
@@ -104,6 +105,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
     contract.allowedActions.includes(action);
   const tab = params.get("tab") ?? "info";
   const historyItems = history.data ?? [];
+  const loadContractPdf = useCallback(() => fetchContractPdf(contract.id), [contract.id]);
 
   const openAddendum = (type?: AddendumType) => {
     setAddendumType(type);
@@ -112,7 +114,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
 
   const doSubmit = () => {
     modal.confirm({
-      title: `Submit ${contract.number} for approval?`,
+      title: `Gửi duyệt hợp đồng ${contract.number}?`,
       content: "Hợp đồng sẽ chuyển tới người duyệt bước đầu. Trong lúc duyệt không sửa được.",
       okText: "Gửi duyệt",
       cancelText: "Đóng",
@@ -278,7 +280,9 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
             {primary}
             <PdfPreviewButton load={() => fetchContractPdf(contract.id)} />
             {(auditRead || auditReadAll) && (
-              <Link to={`/audit/CONTRACT/${contract.id}`}>Nhật ký Audit</Link>
+              <Link to={`/audit/CONTRACT/${contract.id}`}>
+                <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
+              </Link>
             )}
             {menu.length > 0 && (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
@@ -410,16 +414,31 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                   ),
                 },
                 {
+                  key: "document",
+                  label: "Xem PDF & Ghi chú",
+                  children: (
+                    <InlinePdfReviewPanel
+                      documentType="CONTRACT"
+                      documentId={contract.id}
+                      documentNumber={contract.number}
+                      loadPdf={loadContractPdf}
+                      allowCommenting={!["EXPIRED", "CANCELLED"].includes(contract.status)}
+                    />
+                  ),
+                },
+                {
                   key: "files",
                   label: `Tệp (${contract.attachments.length})`,
                   children: (
                     <AttachmentsPanel
                       entityType="CONTRACT"
                       entityId={contract.id}
+                      documentNumber={contract.number}
                       attachments={contract.attachments}
                       canUpload={can("UPLOAD_ATTACHMENT") && !submit.isPending}
                       onBusyChange={setUploading}
                       onUploaded={() => invalidate(contract.id)}
+                      onDeleted={() => invalidate(contract.id)}
                     />
                   ),
                 },

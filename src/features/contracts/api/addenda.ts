@@ -39,6 +39,8 @@ export interface AddendumResponse {
   changes: AddendumChanges;
   status: AddendumStatus;
   revision: number;
+  requiresESign?: boolean;
+  signingState?: "NOT_REQUIRED" | "PENDING" | "IN_PROGRESS" | "SIGNED" | "FAILED";
   submitterId: string | null;
   appliedAt: string | null;
   cancelReason: string | null;
