@@ -71,9 +71,16 @@ export function useBatchVolumeRecords(periodId: string) {
 
 export function useConfirmVolumeRecords(periodId: string) {
   const client = useQueryClient();
-  return useIdempotentMutation((recordIds: string[] | undefined, key) => confirmRecords(periodId, recordIds, key), {
-    onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
-  });
+  return useIdempotentMutation(
+    (input: string[] | { recordIds?: string[]; note?: string } | undefined, key) => {
+      const recordIds = Array.isArray(input) ? input : input?.recordIds;
+      const note = Array.isArray(input) ? undefined : input?.note;
+      return confirmRecords(periodId, recordIds, key, note);
+    },
+    {
+      onSuccess: () => void client.invalidateQueries({ queryKey: volumeKeys.period(periodId) }),
+    },
+  );
 }
 
 export function useUpdateVolumeRecord(periodId: string) {

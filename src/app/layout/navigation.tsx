@@ -78,7 +78,7 @@ export const NAVIGATION: NavGroup[] = [
         roles: ["OPERATIONS", "OPERATIONS_LEAD"],
       },
       { path: "/volume", label: "Sản lượng", icon: <BarChartOutlined />, anyOf: ["Volume.Read"] },
-      { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.ReadAll"] },
+      { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.Read", "Audit.ReadAll"] },
       {
         path: "/billing",
         label: "Thanh toán",
