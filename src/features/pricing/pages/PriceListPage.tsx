@@ -53,9 +53,9 @@ function OlderVersions({ row }: { row: PriceListRow }) {
   const versions = usePriceListVersions(row.id);
   const older = (versions.data ?? []).filter((version) => version.id !== row.id);
   if (versions.isLoading)
-    return <Typography.Text type="secondary">Đang tải version…</Typography.Text>;
+    return <Typography.Text type="secondary">Đang tải phiên bản…</Typography.Text>;
   if (older.length === 0)
-    return <Typography.Text type="secondary">Không có version khác.</Typography.Text>;
+    return <Typography.Text type="secondary">Không có phiên bản khác.</Typography.Text>;
   return (
     <Flex vertical gap={4} style={{ paddingInlineStart: 24 }}>
       {older.map((version) => (
@@ -151,12 +151,12 @@ export function PriceListPage() {
         />
         <Select
           allowClear
-          placeholder="Status"
+          placeholder="Trạng thái"
           style={{ width: 200 }}
           value={filters.status}
           onChange={(status) => list.setFilters({ status })}
           options={statusOptions("PRICE_LIST")}
-          aria-label="Status"
+          aria-label="Trạng thái"
         />
         <DatePicker
           placeholder="Hiệu lực tại"
@@ -176,7 +176,7 @@ export function PriceListPage() {
           }
           options={[
             { value: "latest", label: "Chỉ bản mới nhất" },
-            { value: "all", label: "Tất cả version" },
+            { value: "all", label: "Tất cả phiên bản" },
           ]}
         />
       </FilterBar>
@@ -213,7 +213,7 @@ export function PriceListPage() {
               description={
                 list.hasFilters
                   ? undefined
-                  : "No price lists yet. The standard price list (system-wide) applies by default."
+                  : "Chưa có bảng giá nào. Bảng giá chuẩn (toàn hệ thống) được áp dụng mặc định."
               }
             />
           ),
@@ -232,8 +232,8 @@ export function PriceListPage() {
                     <Typography.Text type="secondary">rev {row.revisionNumber}</Typography.Text>
                   )}
                   {row.usedInBilling && (
-                    <Tooltip title="Used for billing – cannot be edited">
-                      <LockOutlined aria-label="Used for billing" />
+                    <Tooltip title="Đã dùng lập bảng thanh toán – không thể chỉnh sửa">
+                      <LockOutlined aria-label="Đã dùng lập bảng thanh toán" />
                     </Tooltip>
                   )}
                 </Space>
@@ -270,7 +270,7 @@ export function PriceListPage() {
             render: (_, row) => <DateRangeText from={row.validFrom} to={row.validTo} />,
           },
           {
-            title: "Status",
+            title: "Trạng thái",
             dataIndex: "status",
             render: (status: string) => <StatusTag kind="PRICE_LIST" status={status} />,
           },

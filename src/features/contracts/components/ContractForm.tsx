@@ -3,7 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
   App,
-  AutoComplete,
   Button,
   Card,
   Col,
@@ -21,9 +20,11 @@ import {
 import { PlusOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
 import { usePermission } from "@/features/auth";
+import { markDocumentNotificationsRead } from "@/features/notifications/api/notifications";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { useConflictModal } from "@/shared/components/feedback/useConflictModal";
 import { useUnsavedChangesGuard } from "@/shared/hooks/useUnsavedChangesGuard";
@@ -80,6 +81,7 @@ interface Props {
 export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
+  const cache = useQueryClient();
   const showConflict = useConflictModal();
   const invalidate = useInvalidateContract();
   const services = useServices();
@@ -248,6 +250,9 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
         try {
           submit.reset();
           const response = await submit.mutateAsync(result.id);
+          void markDocumentNotificationsRead(result.id, () => {
+            void cache.invalidateQueries({ queryKey: ["notifications"] });
+          });
           const holder = response.workflow.currentStep?.assignees
             .map((person) => person.fullName)
             .join(", ");
@@ -462,15 +467,11 @@ export function ContractForm({ contract, presetCustomerId, onReload }: Props) {
                       control={control}
                       name="paymentMethod"
                       render={({ field }) => (
-                        <AutoComplete
+                        <Select
                           {...field}
                           aria-label="Phương thức thanh toán"
                           options={PAYMENT_METHODS}
-                          placeholder="Chọn hoặc nhập"
-                          filterOption={(input, option) =>
-                            !!option &&
-                            (option.label ?? "").toLowerCase().includes(input.toLowerCase())
-                          }
+                          placeholder="Chọn phương thức thanh toán"
                         />
                       )}
                     />

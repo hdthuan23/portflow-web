@@ -335,7 +335,7 @@ it("hợp đồng đã duyệt cần ký liên kết sang đúng màn theo dõi 
   }));
   renderWithProviders(<ContractDetailPage />, {
     me: meFixture({ permissions: ["Contract.Read", "ESign.Read"] }),
-    route: `/contracts/${CONTRACT_ID}`, path: "/contracts/:id",
+    route: `/contracts/${CONTRACT_ID}?tab=info`, path: "/contracts/:id",
   });
   expect(await screen.findByRole("link", { name: "Theo dõi ký điện tử" }))
     .toHaveAttribute("href", `/esign?documentType=CONTRACT&documentId=${CONTRACT_ID}`);

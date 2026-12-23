@@ -54,17 +54,17 @@ export function ActivateModal({ definition, currentActive, onClose }: Props) {
         activate.mutate(undefined, {
           onSuccess: (result) => {
             notification.success({
-              title: `Activated ${documentTypeLabel(definition.documentType)} v${definition.version}`,
+              title: `Đã kích hoạt ${documentTypeLabel(definition.documentType)} v${definition.version}`,
               description:
                 result.runningInstancesOnOldVersions > 0
-                  ? `${result.runningInstancesOnOldVersions} hồ sơ đang chạy tiếp tục theo version cũ cho đến khi xong.`
-                  : "Hồ sơ gửi duyệt từ bây giờ dùng version này.",
+                  ? `${result.runningInstancesOnOldVersions} hồ sơ đang chạy tiếp tục theo phiên bản cũ cho đến khi xong.`
+                  : "Hồ sơ gửi duyệt từ bây giờ dùng phiên bản này.",
             });
             onClose();
             navigate(`/admin/workflows/${result.definition.id}`, { replace: true });
           },
           onError: (error) =>
-            notification.error({ title: "Activation failed", description: errorMessage(error) }),
+            notification.error({ title: "Kích hoạt thất bại", description: errorMessage(error) }),
         })
       }
       destroyOnHidden
@@ -80,7 +80,7 @@ export function ActivateModal({ definition, currentActive, onClose }: Props) {
             <Alert
               type="error"
               showIcon
-              title={`${errors.length} error(s) remaining – cannot activate yet`}
+              title={`Còn ${errors.length} lỗi – chưa thể kích hoạt`}
               description={
                 <ul style={{ margin: 0, paddingInlineStart: 20 }}>
                   {errors.map((error, index) => (
@@ -136,9 +136,9 @@ export function ActivateModal({ definition, currentActive, onClose }: Props) {
                 title={
                   running.data !== undefined
                     ? `${running.data} hồ sơ đang chạy theo v${currentActive.version} sẽ tiếp tục theo v${currentActive.version} cho đến khi xong.`
-                    : `Hồ sơ đang chạy theo v${currentActive.version} tiếp tục theo version đó cho đến khi xong.`
+                    : `Hồ sơ đang chạy theo v${currentActive.version} tiếp tục theo phiên bản đó cho đến khi xong.`
                 }
-                description={`Documents submitted from now on will use v${definition.version}. v${currentActive.version} will be set to "Ngừng áp dụng".`}
+                description={`Hồ sơ gửi duyệt từ bây giờ sẽ dùng v${definition.version}. Phiên bản v${currentActive.version} sẽ chuyển sang "Ngừng áp dụng".`}
               />
             </div>
           ) : (

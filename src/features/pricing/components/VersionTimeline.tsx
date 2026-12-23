@@ -60,7 +60,7 @@ export function VersionTimeline({ versions, currentId, selected, onSelect }: Pro
 
   return (
     <Flex vertical gap={16}>
-      <Typography.Text type="secondary">Chọn 2 version rồi mở tab So sánh.</Typography.Text>
+      <Typography.Text type="secondary">Chọn 2 phiên bản rồi mở tab So sánh.</Typography.Text>
       <Timeline
         items={chain.map((v, index) => {
           const older = chain[index + 1];

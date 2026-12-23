@@ -2,11 +2,15 @@ export function documentQueryKeys(
   documentType: string,
   documentId: string,
 ): (readonly unknown[])[] {
+  const signingKeys: (readonly unknown[])[] = [
+    ["review-signing", documentType, documentId],
+    ["signing", documentType, documentId],
+  ];
   switch (documentType) {
     case "CONTRACT":
-      return [["contract", documentId], ["contracts"]];
+      return [["contract", documentId], ["contracts"], ["review-preview-contract", documentId], ...signingKeys];
     case "ADDENDUM":
-      return [["addendum", documentId]];
+      return [["addendum", documentId], ["review-preview-addendum", documentId], ...signingKeys];
     case "PRICE_LIST":
       return [
         ["price-list"],
@@ -19,7 +23,12 @@ export function documentQueryKeys(
         ["global-reference"],
       ];
     case "PAYMENT_SHEET":
-      return [["billing"]];
+      return [
+        ["billing"],
+        ["review-preview-billing", documentId],
+        ["review-preview-billing-pdf", documentId],
+        ...signingKeys,
+      ];
     default:
       return [];
   }

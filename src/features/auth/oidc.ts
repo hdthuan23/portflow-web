@@ -99,6 +99,10 @@ const channel =
 
 channel?.addEventListener("message", (event: MessageEvent) => {
   if (event.data === "logout") {
+    if (window.location.pathname.startsWith("/sms-inbox")) {
+      void userManager.removeUser();
+      return;
+    }
     void userManager.removeUser().finally(() => window.location.assign("/login?reason=logged-out"));
   }
 });

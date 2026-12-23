@@ -1,6 +1,6 @@
 # PortFlow Web
 
-Giao diện web (SPA) của hệ thống **PortFlow** — quản lý khách hàng, hợp đồng & phụ lục, danh mục dịch vụ/bảng giá, quy trình duyệt hồ sơ (workflow) và phân quyền. Frontend chỉ là lớp trình bày: toàn bộ nghiệp vụ, workflow và phân quyền nằm ở backend (repo `portflow`); đăng nhập dùng Keycloak (OIDC).
+Giao diện web (SPA) của hệ thống **PortFlow** — quản lý trọn vẹn luồng nghiệp vụ dịch vụ cảng End-to-End: khách hàng, hợp đồng & phụ lục, danh mục dịch vụ/bảng giá ưu tiên 4 tầng, ghi nhận & đối soát sản lượng 2 bước, bảng thanh toán & điều chỉnh công nợ, quy trình phê duyệt động (workflow), ký điện tử kèm SMS OTP, thông báo realtime và nhật ký kiểm toán SHA-256. Frontend chỉ là lớp trình bày: toàn bộ nghiệp vụ, workflow và phân quyền nằm ở backend (repo `portflow-api`, .NET 10); đăng nhập dùng Keycloak (OIDC).
 
 ## Mục lục
 
@@ -55,16 +55,11 @@ Mở trình duyệt tại **http://localhost:5173**.
 
 Dev server (Vite) tự proxy mọi request `/api/*` sang `API_PROXY_TARGET` (mặc định `http://localhost:8080`), nên trình duyệt gọi cùng origin và không gặp lỗi CORS.
 
-### Thử luồng duyệt (F03) với backend .NET
+### Thử luồng nghiệp vụ End-to-End với backend .NET 10
 
-Backend `portflow-api` chạy bằng `docker compose` bật sẵn **chế độ demo workflow**: Inbox có nút **“Tạo hồ sơ demo”**
-để trình một hồ sơ loại `DEMO` vào quy trình duyệt (chưa có module hồ sơ thật nào được port). Thử nhanh:
-
-1. Đăng nhập `sales01` → **Tạo hồ sơ demo** (giá trị > 500 triệu để đi qua bước Pháp chế).
-2. Đăng nhập `salesmgr` → tab **Chờ tôi duyệt** → mở hồ sơ → Duyệt / Từ chối / Yêu cầu sửa.
-3. Tiếp tục với `legal01`, rồi `director` hoặc `director2` (mật khẩu seed: `Portflow@123`).
-
-Khi backend tắt demo (`/api/v1/dev/workflow-demo` trả 404) thì nút tự ẩn.
+Khi chạy đủ backend `portflow-api` (`:8080`), `PortFlow.ESign.Simulator` (`:8090`), Keycloak (`:8180`) và `portflow-web` (`:5173`), bạn có thể mở song song 2 tab:
+- **Tab 1:** `http://localhost:5173` — ứng dụng chính (10 tài khoản mẫu `sales01`, `salesmgr`, `legal01`, `ops01`, `opslead`, `acc01`, `chiefacc`, `director`, `director2`, `admin`, mật khẩu `Portflow@123`).
+- **Tab 2:** `http://localhost:5173/sms-inbox` — hộp thư SMS OTP giả lập công khai để nhận mã OTP 6 số khi ký hợp đồng, phụ lục, khóa kỳ sản lượng hoặc bảng thanh toán.
 
 ### Chạy bản production
 
@@ -167,7 +162,7 @@ portflow-web/
 │   │   └── types/api.ts       # Kiểu chung cho response phân trang, ...
 │   ├── pages/NotFoundPage.tsx # Trang 404
 │   └── test/                  # setup Vitest, render helper, fixtures dùng chung
-├── docs/design/               # Tài liệu thiết kế UI (tiếng Việt), 01 → 07
+├── docs/                      # Bộ tài liệu đặc tả 11 phân hệ (F01 → F11)
 ├── public/                    # Tài nguyên tĩnh (favicon, icons.svg)
 └── dist/                      # Output build (không commit)
 ```
@@ -184,14 +179,15 @@ portflow-web/
 | `catalog`      | `/catalog`                              | Danh mục dịch vụ và nhóm dịch vụ.                                    |
 | `pricing`      | `/pricing/...`                          | Bảng giá, version, so sánh, xem trước đơn giá (resolve).             |
 | `volume`       | `/volume`, `/volume/periods/:periodId`  | Tạo, nhập record, khóa/mở lại và xem audit kỳ sản lượng.              |
-| `billing`      | `/billing/...`                          | Bảng kê thanh toán (payment sheet).                                  |
-| `audit`        | `/audit/:documentType/:documentId`      | Timeline, chi tiết entry và verify hash-chain của một hồ sơ.          |
-| `delegation`   | `/delegations`                          | Ủy quyền duyệt tạm thời.                                             |
-| `workflow`     | (component dùng chung)                  | Tiến độ workflow, timeline, modal thao tác duyệt, hook dùng lại.     |
-| `admin`        | `/admin/...`                            | Quản trị: người dùng (bản sao Keycloak + đồng bộ), phòng ban, vai trò & quyền, loại hồ sơ, định nghĩa workflow, hàng đợi sự kiện (outbox, `System.Admin`). |
-| `esign`, `notifications` | —                                     | Module khung, chưa có nội dung (barrel `index.ts` còn rỗng).          |
+| `billing`      | `/billing/...`                          | Bảng thanh toán, ghi nhận sai lệch & tính lại, đối soát, phát hành, bảng điều chỉnh CREDIT/DEBIT. |
+| `esign`        | `/esign`, `/admin/signing-sessions`, `/sms-inbox` | Quản lý phiên ký điện tử, hàng đợi xử lý phiên lỗi, modal ký SMS OTP, hộp thư OTP giả lập & thẻ tiến độ ký trực tiếp. |
+| `notifications`| (chuông thông báo + realtime WebSocket) | Thông báo tức thời theo nghiệp vụ, deep-link tới hồ sơ, tự đánh dấu đã đọc khi mở xem hoặc xử lý hồ sơ. |
+| `audit`        | `/audit`, `/audit/:documentType/:documentId` | Nhật ký kiểm toán phân cấp theo phòng ban/vai trò, chi tiết before/after và kiểm tra toàn vẹn chuỗi băm SHA-256. |
+| `delegation`   | `/delegations`                          | Ủy quyền duyệt tạm thời (có hỗ trợ lọc loại hồ sơ & ghi vết thay mặt). |
+| `workflow`     | (component dùng chung)                  | Tiến độ workflow, timeline, modal thao tác duyệt/ký OTP, hook dùng lại. |
+| `admin`        | `/admin/...`                            | Quản trị: người dùng (đồng bộ Keycloak), phòng ban, vai trò & quyền (SoD), loại hồ sơ (bật/tắt ký số §4.10), định nghĩa workflow, job định kỳ (`/admin/scheduler`), hàng đợi outbox (`System.Admin`). |
 
-Sơ đồ route đầy đủ và quy ước màn hình nằm trong `docs/design/02-nen-tang-nghiep-vu.md`.
+Tài liệu chi tiết từng phân hệ nằm trong thư mục `docs/` (xem mục [Tài liệu thiết kế](#tài-liệu-thiết-kế) bên dưới).
 
 ### 4. Routing và phân quyền
 
@@ -309,22 +305,18 @@ npx vitest run src/features/contracts   # chỉ một feature
 
 ## Tài liệu thiết kế
 
-Thư mục `docs/design/` (tiếng Việt) mô tả thiết kế từng màn hình:
+Thư mục `docs/` (tiếng Việt) mô tả nghiệp vụ, API và hiện trạng triển khai từng phân hệ (đồng bộ .NET 10 + React 19):
 
-| File                              | Nội dung                                              |
-| --------------------------------- | ----------------------------------------------------- |
-| `01-dang-nhap.md`                 | Đăng nhập, layout, phân quyền menu                    |
-| `02-nen-tang-nghiep-vu.md`        | Quy ước chung, component dùng lại, bảng mã lỗi, route |
-| `03-inbox-va-duyet.md`            | Inbox và trang duyệt hồ sơ                            |
-| `04-khach-hang.md`                | Khách hàng                                            |
-| `05-hop-dong-phu-luc.md`          | Hợp đồng và phụ lục                                   |
-| `06-danh-muc-bang-gia.md`         | Danh mục dịch vụ và bảng giá                          |
-| `07-quan-tri-workflow.md`         | Quản trị định nghĩa workflow                          |
-
-
-## Frontend ESign
-
-Xem [hướng dẫn ESign](docs/f08-esign.md) cho phạm vi thay đổi, cách chạy và backend cần tích hợp.
-## Frontend Customer
-
-Xem [hướng dẫn Customer](docs/f02-customer.md) cho phạm vi thay đổi, cách chạy và backend cần tích hợp.
+| File | Nội dung |
+|---|---|
+| [F01-identity-authz.md](docs/F01-identity-authz.md) | Định danh SSO Keycloak, 9 vai trò RBAC, tách quyền SoD, ủy quyền & loại hồ sơ |
+| [f02-customer.md](docs/f02-customer.md) | Khách hàng, chuẩn hóa MST, tổng quan 360° |
+| [F03-workflow-engine.md](docs/F03-workflow-engine.md) | Động cơ Workflow động, màn duyệt hợp nhất 3 hàng & Duyệt & Ký |
+| [F04-contract-addendum.md](docs/F04-contract-addendum.md) | Hợp đồng, Phụ lục, Ghi chú điều khoản trên PDF & ký điện tử |
+| [F05-catalog-pricing.md](docs/F05-catalog-pricing.md) | Danh mục dịch vụ, Bảng giá ưu tiên 4 tầng & chống trùng ngày |
+| [F06-volume.md](docs/F06-volume.md) | Sản lượng 2 bước (Yêu cầu KH ↔ Thực tế), Import CSV, đối soát & Khóa ký OTP |
+| [F07-billing.md](docs/F07-billing.md) | Bảng thanh toán, Ghi nhận sai lệch & Tính lại, Billing Hold & điều chỉnh CREDIT/DEBIT |
+| [f08-esign.md](docs/f08-esign.md) | Ký điện tử F08, SMS OTP, `/sms-inbox`, phân cấp tích xanh / mộc đỏ & Simulator |
+| [F09-notification.md](docs/F09-notification.md) | Thông báo realtime, deep-link & tự đánh dấu đã đọc |
+| [F10-audit.md](docs/F10-audit.md) | Nhật ký kiểm toán phân cấp phòng ban & kiểm tra toàn vẹn chuỗi băm SHA-256 |
+| [F11-scheduler.md](docs/F11-scheduler.md) | Job định kỳ (ShedLock), nhắc hạn hợp đồng/bảng giá & quét SLA quá hạn |

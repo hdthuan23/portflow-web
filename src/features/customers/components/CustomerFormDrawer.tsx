@@ -402,6 +402,9 @@ function CustomerFormDrawerContent({ open, customer, onClose }: Props) {
                       <Col xs={24} sm={12}>
                         <Form.Item
                           name={[field.name, "email"]}
+                          normalize={(value: unknown) =>
+                            typeof value === "string" ? value.trim() : value
+                          }
                           rules={[{ type: "email", message: "Email không hợp lệ" }]}
                         >
                           <Input placeholder="Email" aria-label={`Email liên hệ ${index + 1}`} />

@@ -2,6 +2,7 @@ import { Alert, Card, Input, Space, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/shared/components/page/PageHeader";
+import { formatDate } from "@/shared/lib/format";
 import { useActiveContracts } from "../hooks/useVolume";
 
 export function VolumeContractLookupPage() {
@@ -64,10 +65,12 @@ export function VolumeContractLookupPage() {
             {
               title: "Hiệu lực từ",
               dataIndex: "effectiveFrom",
+              render: (v: string) => formatDate(v),
             },
             {
               title: "Hiệu lực đến",
               dataIndex: "effectiveTo",
+              render: (v: string) => formatDate(v),
             },
             {
               title: "Trạng thái",

@@ -109,7 +109,13 @@ export function NotificationBell() {
                     </Typography.Text>
                     <Flex gap={8} style={{ marginTop: 8 }}>
                       {link ? (
-                        <Link to={link} onClick={() => setOpen(false)}>
+                        <Link
+                          to={link}
+                          onClick={() => {
+                            if (!item.readAt) read.mutate(item.id);
+                            setOpen(false);
+                          }}
+                        >
                           Xem chi tiết
                         </Link>
                       ) : (

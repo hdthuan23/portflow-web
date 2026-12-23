@@ -1,10 +1,18 @@
-# F09 – Notification (thông báo bất đồng bộ)
+# F09 – Notification (Thông báo bất đồng bộ & Realtime)
 
-> Owner: **BE6** · Pair: BE1 (outbox/RabbitMQ) · Sprint: S2 (in-process) · S3 (RabbitMQ + WebSocket + nhắc hạn)
-> Liên quan: [00-MASTER-PLAN](00-MASTER-PLAN.md) §5.4 · Thiết kế gốc: 3.3, 3.7, QĐ-07 · [F03](F03-workflow-engine.md) · [F11](F11-scheduler.md)
+> **Cập nhật:** 24/12/2026 · **Nền code hiện tại:** `.NET 10` (`PortFlow.Notification`) + `React 19 / TypeScript` (`src/features/notifications`) · **Schema DB:** `notification`
+> Liên quan: [F03](F03-workflow-engine.md) · [F04](F04-contract-addendum.md) · [F05](F05-catalog-pricing.md) · [F07](F07-billing.md) · [F08](f08-esign.md) · [F11](F11-scheduler.md)
+
+> **Cập nhật triển khai thực tế (24/12/2026 — đồng bộ code .NET 10 & React 19):**
+> - **Đầy đủ consumer nghiệp vụ qua RabbitMQ + Outbox:** Hỗ trợ thông báo duyệt/trả sửa/từ chối (`Workflow`), quá hạn SLA (`SlaScanner`), ký điện tử thành công/thất bại cho Hợp đồng, Phụ lục & Bảng thanh toán (`ContractSigningNotificationHandler`), nhắc hạn Hợp đồng & Bảng giá (`PriceListExpiryRecipients`), phát hành/sai lệch Bảng thanh toán (`Billing`).
+> - **Đẩy tức thời qua WebSocket/SignalR:** WebSocket được bật trước middleware auth ở `PortFlow.Host` để chuông thông báo (`NotificationBell.tsx`) cập nhật badge chưa đọc theo thời gian thực.
+> - **Deep-link & tự động đánh dấu đã đọc thông minh:**
+>   - Hỗ trợ bộ lọc thông báo và deep-link chính xác tới `/review/...`, `/contracts/...`, `/pricing/...`, `/billing/...`, `/volume/...` (`notificationLink.ts`).
+>   - Tự động đánh dấu đã đọc khi người dùng bấm **`Xem chi tiết`** trên chuông thông báo **VÀ** tự động gọi `markDocumentNotificationsRead(documentId)` ngay sau khi người dùng xử lý hồ sơ (`Duyệt`, `Duyệt & Ký`, `Yêu cầu sửa`, `Từ chối` trong `ApprovalActionModal`, hoặc `Lưu & gửi lại duyệt` trong `ContractForm`) để không còn thông báo cũ sáng đỏ sau khi đã xử lý xong.
+> - *(Các mục chi tiết bên dưới giữ lại làm đặc tả kiến trúc & thiết kế gốc; lưu ý tên package Java trong tài liệu gốc tương ứng với `PortFlow.Notification` trên .NET 10.)*
 
 <!-- GLOSSARY:BEGIN -->
-> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở. Giải thích đầy đủ: [02-THUAT-NGU.md](02-THUAT-NGU.md).
+> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở.
 
 <details>
 <summary>Các mã dùng trong file này (6)</summary>

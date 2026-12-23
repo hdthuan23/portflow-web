@@ -32,3 +32,20 @@ export async function markRead(id: string) {
 export async function markAllRead() {
   await http.put("/v1/notifications/read-all");
 }
+export async function markDocumentNotificationsRead(
+  documentId: string,
+  onDone?: () => void,
+): Promise<void> {
+  if (!documentId) return;
+  try {
+    const page = await fetchNotifications(0, 50, "unread");
+    const matching = (page.items ?? []).filter(
+      (item) => !item.readAt && item.link && item.link.includes(documentId),
+    );
+    if (matching.length === 0) return;
+    await Promise.allSettled(matching.map((item) => markRead(item.id)));
+    onDone?.();
+  } catch {
+    // Best-effort: never disrupt primary document workflows.
+  }
+}

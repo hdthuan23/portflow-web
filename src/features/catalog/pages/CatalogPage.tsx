@@ -119,8 +119,8 @@ export function CatalogPage() {
           </Can>
         }
       />
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={6}>
+      <Row gutter={[16, 16]} align="stretch">
+        <Col xs={24} lg={6} style={isMobile ? undefined : { display: "flex" }}>
           {isMobile ? (
             <div style={{ overflowX: "auto" }}>
               <Segmented
@@ -130,7 +130,11 @@ export function CatalogPage() {
               />
             </div>
           ) : (
-            <Card size="small" styles={{ body: { padding: 4 } }}>
+            <Card
+              size="small"
+              style={{ width: "100%", height: "100%" }}
+              styles={{ body: { padding: 4 } }}
+            >
               <Menu
                 mode="inline"
                 selectedKeys={[group ?? ""]}
@@ -141,8 +145,8 @@ export function CatalogPage() {
             </Card>
           )}
         </Col>
-        <Col xs={24} lg={18}>
-          <Card size="small">
+        <Col xs={24} lg={18} style={{ display: "flex" }}>
+          <Card size="small" style={{ width: "100%", height: "100%" }}>
             <Flex gap={8} wrap align="center" style={{ marginBottom: 12 }}>
               <Input.Search
                 allowClear

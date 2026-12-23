@@ -8,6 +8,7 @@ import {
   ClockCircleOutlined,
   CloudSyncOutlined,
   DollarOutlined,
+  FileDoneOutlined,
   FileTextOutlined,
   InboxOutlined,
   ProfileOutlined,
@@ -54,7 +55,6 @@ export const NAVIGATION: NavGroup[] = [
     key: "business",
     title: "Nghiệp vụ",
     items: [
-      { path: "/esign", label: "Ký điện tử", icon: <SafetyOutlined />, anyOf: ["ESign.Read"] },
       { path: "/customers", label: "Khách hàng", icon: <TeamOutlined />, anyOf: ["Customer.Read"] },
       {
         path: "/contracts",
@@ -63,13 +63,6 @@ export const NAVIGATION: NavGroup[] = [
         anyOf: ["Contract.Read"],
         noneOfRoles: ["OPERATIONS", "OPERATIONS_LEAD"],
       },
-      { path: "/pricing", label: "Bảng giá", icon: <DollarOutlined />, anyOf: ["PriceList.Read"] },
-      {
-        path: "/catalog",
-        label: "Danh mục dịch vụ",
-        icon: <AppstoreOutlined />,
-        anyOf: ["PriceList.Read", "ServiceCatalog.Manage"],
-      },
       {
         path: "/volume/contracts",
         label: "Hợp đồng khai thác",
@@ -77,14 +70,22 @@ export const NAVIGATION: NavGroup[] = [
         anyOf: ["Volume.Read"],
         roles: ["OPERATIONS", "OPERATIONS_LEAD"],
       },
+      {
+        path: "/catalog",
+        label: "Danh mục dịch vụ",
+        icon: <AppstoreOutlined />,
+        anyOf: ["PriceList.Read", "ServiceCatalog.Manage"],
+      },
+      { path: "/pricing", label: "Bảng giá", icon: <DollarOutlined />, anyOf: ["PriceList.Read"] },
       { path: "/volume", label: "Sản lượng", icon: <BarChartOutlined />, anyOf: ["Volume.Read"] },
-      { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.Read", "Audit.ReadAll"] },
       {
         path: "/billing",
         label: "Thanh toán",
-        icon: <AuditOutlined />,
+        icon: <FileDoneOutlined />,
         anyOf: ["PaymentSheet.Read"],
       },
+      { path: "/esign", label: "Ký điện tử", icon: <SafetyOutlined />, anyOf: ["ESign.Read"] },
+      { path: "/audit/search", label: "Audit", icon: <AuditOutlined />, anyOf: ["Audit.Read", "Audit.ReadAll"] },
     ],
   },
   {

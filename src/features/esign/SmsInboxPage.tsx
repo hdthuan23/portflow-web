@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, App, Badge, Button, Card, Empty, Select, Space, Tag, Typography } from "antd";
 import { CopyOutlined, MessageOutlined, MobileOutlined, ReloadOutlined, WifiOutlined } from "@ant-design/icons";
 import { useSearchParams } from "react-router-dom";
-import { fetchSimulatorSmsInbox, type SmsSimulatorInboxResponse } from "./otp";
+import { fetchSimulatorSmsInbox } from "./otp";
 
 function extractOtp(body: string): string | null {
   const m = body.match(/\b(\d{6})\b/);
@@ -27,33 +28,22 @@ export function SmsInboxPage() {
   const { message } = App.useApp();
   const [params, setParams] = useSearchParams();
   const selectedPhone = params.get("phone") ?? "";
-  const [data, setData] = useState<SmsSimulatorInboxResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<string>("");
 
-  const load = async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const res = await fetchSimulatorSmsInbox(selectedPhone || undefined);
-      setData(res);
-      setError(null);
-      setLastUpdated(new Date().toLocaleTimeString("vi-VN"));
-    } catch {
-      setError("Không kết nối được máy chủ PortFlow. Hãy đảm bảo điện thoại và máy tính đang cùng 1 mạng Wi-Fi.");
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  };
+  const inboxQuery = useQuery({
+    queryKey: ["sms-simulator-inbox", selectedPhone],
+    queryFn: () => fetchSimulatorSmsInbox(selectedPhone || undefined),
+    refetchInterval: 2000,
+    retry: false,
+  });
 
-  useEffect(() => {
-    void load(false);
-    const timer = window.setInterval(() => {
-      void load(true);
-    }, 2000);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPhone]);
+  const data = inboxQuery.data ?? null;
+  const loading = inboxQuery.isFetching;
+  const error = inboxQuery.isError
+    ? "Không kết nối được máy chủ PortFlow. Hãy đảm bảo điện thoại và máy tính đang cùng 1 mạng Wi-Fi."
+    : null;
+  const lastUpdated = inboxQuery.dataUpdatedAt
+    ? new Date(inboxQuery.dataUpdatedAt).toLocaleTimeString("vi-VN")
+    : "";
 
   const phoneOptions = useMemo(() => {
     const base = [{ value: "", label: "Tất cả số điện thoại" }];
@@ -139,7 +129,7 @@ export function SmsInboxPage() {
               ghost
               icon={<ReloadOutlined />}
               loading={loading}
-              onClick={() => void load(false)}
+              onClick={() => void inboxQuery.refetch()}
             >
               Tải lại
             </Button>
@@ -156,8 +146,6 @@ export function SmsInboxPage() {
             value={selectedPhone}
             options={phoneOptions}
             onChange={(val) => setParams(val ? { phone: val } : {}, { replace: true })}
-            showSearch
-            optionFilterProp="label"
           />
         </div>
 

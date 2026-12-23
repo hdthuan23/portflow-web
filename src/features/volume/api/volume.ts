@@ -63,9 +63,11 @@ export interface VolumeSummary {
 
 export interface VolumeImportError {
   row: number;
-  field: string;
+  column?: string;
+  field?: string;
   code: string;
   message: string;
+  raw?: string;
   value?: string;
 }
 

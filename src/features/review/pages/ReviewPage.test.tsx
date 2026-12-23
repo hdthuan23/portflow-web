@@ -116,7 +116,7 @@ describe("ReviewPage", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/trả về/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Gửi yêu cầu sửa" }));
-    expect(await within(dialog).findByText("Please enter a comment")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Vui lòng nhập nhận xét")).toBeInTheDocument();
     expect(api.actOnStep).not.toHaveBeenCalled();
 
     await user.type(within(dialog).getByRole("textbox"), "Sai giá trị hợp đồng");
@@ -138,7 +138,7 @@ describe("ReviewPage", () => {
   it("không có nút khi không phải người duyệt; hiện trạng thái đang chờ", async () => {
     api.fetchInstancesOfDocument.mockResolvedValue([instance({ canAct: false })]);
     renderReview();
-    expect(await screen.findByText(/Waiting at step 1\. Rà soát Kinh doanh/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đang chờ ở bước 1\. Rà soát Kinh doanh/)).toBeInTheDocument();
     expect(screen.queryByText("Việc của bạn")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Duyệt" })).not.toBeInTheDocument();
   });
@@ -146,7 +146,7 @@ describe("ReviewPage", () => {
   it("hồ sơ chưa gửi duyệt → 404", async () => {
     api.fetchInstancesOfDocument.mockResolvedValue([]);
     renderReview();
-    expect(await screen.findByText("Document not found")).toBeInTheDocument();
+    expect(await screen.findByText("Không tìm thấy hồ sơ")).toBeInTheDocument();
   });
 
   it("yêu cầu sửa: người gửi thấy nhận xét và nút Sửa hồ sơ", async () => {
@@ -170,7 +170,7 @@ describe("ReviewPage", () => {
       }),
     ]);
     renderReview();
-    expect(await screen.findByText("Document needs revision")).toBeInTheDocument();
+    expect(await screen.findByText("Hồ sơ cần chỉnh sửa")).toBeInTheDocument();
     expect(screen.getAllByText(/Bổ sung điều khoản phạt/).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Sửa hồ sơ/ })).toBeInTheDocument();
   });
@@ -203,7 +203,7 @@ describe.each(["desktop", "mobile", "progress"] as const)("Contract actions on %
       renderWithProviders(
         <WorkflowProgressCard documentType={documentType} documentId="c-1" instance={model} />,
       );
-    expect(screen.getByRole("button", { name: "Duyệt" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Duyệt( & Ký)?$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Yêu cầu sửa|Y\/c sửa/ })).toBeInTheDocument();
     if (reject) expect(screen.getByRole("button", { name: "Từ chối" })).toBeInTheDocument();
     else expect(screen.queryByRole("button", { name: "Từ chối" })).not.toBeInTheDocument();

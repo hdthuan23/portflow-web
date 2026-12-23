@@ -1,6 +1,12 @@
 import { Tooltip } from "antd";
 
-import { formatDate, formatDateRange, formatDateTime, formatRelative } from "@/shared/lib/format";
+import {
+  formatDate,
+  formatDateRange,
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatRelative,
+} from "@/shared/lib/format";
 
 export function DateText({ value }: { value: string | null | undefined }) {
   return <span style={{ whiteSpace: "nowrap" }}>{formatDate(value)}</span>;
@@ -25,6 +31,16 @@ export function RelativeTime({ value }: { value: string | null | undefined }) {
   );
 }
 
-export function DateTimeText({ value }: { value: string | null | undefined }) {
-  return <span style={{ whiteSpace: "nowrap" }}>{formatDateTime(value)}</span>;
+export function DateTimeText({
+  value,
+  showSeconds = false,
+}: {
+  value: string | null | undefined;
+  showSeconds?: boolean;
+}) {
+  return (
+    <span style={{ whiteSpace: "nowrap" }}>
+      {showSeconds ? formatDateTimeWithSeconds(value) : formatDateTime(value)}
+    </span>
+  );
 }

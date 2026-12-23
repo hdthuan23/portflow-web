@@ -25,6 +25,7 @@ import {
 import { Link } from "react-router-dom";
 import { useSession } from "@/features/auth";
 import { PageHeader } from "@/shared/components/page/PageHeader";
+import { formatDate } from "@/shared/lib/format";
 import { useActiveContracts, useVolumePeriods } from "../hooks/useVolume";
 
 export function VolumeOperationsDashboard() {
@@ -83,28 +84,28 @@ export function VolumeOperationsDashboard() {
       />
 
       {/* Thẻ tóm tắt chỉ số nghiệp vụ Khai thác */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={6}>
-          <Card size="small" bordered hoverable>
+      <Row gutter={[16, 16]} align="stretch" style={{ marginBottom: 16 }}>
+        <Col xs={24} sm={12} md={6} style={{ display: "flex" }}>
+          <Card size="small" hoverable style={{ width: "100%", height: "100%" }}>
             <Statistic
               title="Kỳ đang mở (Cần ghi nhận)"
               value={openPeriods.length}
-              valueStyle={{ color: "#1890ff" }}
+              styles={{ content: { color: "#1890ff" } }}
               prefix={<ClockCircleOutlined />}
               suffix="kỳ"
             />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Đang tiếp nhận sản lượng & đối soát
+              Đang tiếp nhận sản lượng &amp; đối soát
             </Typography.Text>
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} md={6}>
-          <Card size="small" bordered hoverable>
+        <Col xs={24} sm={12} md={6} style={{ display: "flex" }}>
+          <Card size="small" hoverable style={{ width: "100%", height: "100%" }}>
             <Statistic
               title="Kỳ đã mở lại (Cần bổ sung)"
               value={reopenedPeriods.length}
-              valueStyle={{ color: "#fa8c16" }}
+              styles={{ content: { color: "#fa8c16" } }}
               prefix={<SyncOutlined />}
               suffix="kỳ"
             />
@@ -114,12 +115,12 @@ export function VolumeOperationsDashboard() {
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} md={6}>
-          <Card size="small" bordered hoverable>
+        <Col xs={24} sm={12} md={6} style={{ display: "flex" }}>
+          <Card size="small" hoverable style={{ width: "100%", height: "100%" }}>
             <Statistic
               title="Kỳ đã khóa (Đã chốt xong)"
               value={lockedPeriods.length}
-              valueStyle={{ color: "#52c41a" }}
+              styles={{ content: { color: "#52c41a" } }}
               prefix={<LockOutlined />}
               suffix="kỳ"
             />
@@ -129,17 +130,17 @@ export function VolumeOperationsDashboard() {
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} md={6}>
-          <Card size="small" bordered hoverable>
+        <Col xs={24} sm={12} md={6} style={{ display: "flex" }}>
+          <Card size="small" hoverable style={{ width: "100%", height: "100%" }}>
             <Statistic
               title="Hợp đồng dịch vụ hiệu lực"
               value={contracts.length}
-              valueStyle={{ color: "#722ed1" }}
+              styles={{ content: { color: "#722ed1" } }}
               prefix={<FileTextOutlined />}
               suffix="HĐ"
             />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Đang khai thác tại cầu cảng & bãi
+              Đang khai thác tại cầu cảng &amp; bãi
             </Typography.Text>
           </Card>
         </Col>
@@ -147,10 +148,11 @@ export function VolumeOperationsDashboard() {
 
       {/* Nhiệm vụ ưu tiên của phòng Khai thác */}
       <Card
+        size="small"
         title={
           <Space>
             <FileDoneOutlined style={{ color: "#1890ff" }} />
-            <span>Nhiệm vụ & Kỳ sản lượng cần xử lý</span>
+            <span>Nhiệm vụ &amp; Kỳ sản lượng cần xử lý</span>
           </Space>
         }
         extra={
@@ -165,15 +167,15 @@ export function VolumeOperationsDashboard() {
             type="warning"
             showIcon
             style={{ marginBottom: 16 }}
-            message="Thẩm quyền Trưởng phòng Khai thác"
-            description="Các kỳ đã hoàn tất đối soát số liệu sản lượng cần Trưởng phòng kiểm tra tổng hợp và thực hiện bấm 'Khóa kỳ' (Lock) để bàn giao số liệu chốt cho phòng Tính cước (Billing)."
+            title="Thẩm quyền Trưởng phòng Khai thác"
+            description="Các kỳ đã hoàn tất đối soát số liệu sản lượng cần Trưởng phòng kiểm tra tổng hợp và thực hiện bấm 'Khóa & Ký xác nhận' để bàn giao số liệu chốt cho phòng Kế toán."
           />
         ) : (
           <Alert
             type="info"
             showIcon
             style={{ marginBottom: 16 }}
-            message="Nhiệm vụ Nhân viên Khai thác"
+            title="Nhiệm vụ Nhân viên Khai thác"
             description="Theo dõi các lượt tàu/hàng cập cảng, ghi nhận sản lượng xếp dỡ container và dịch vụ bãi, tải lên biên bản nghiệm thu (PDF/CSV) và xác nhận đối soát với khách hàng."
           />
         )}
@@ -187,7 +189,7 @@ export function VolumeOperationsDashboard() {
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Hiện tại không có kỳ sản lượng nào cần xử lý 🎉"
+                description="Hiện tại không có kỳ sản lượng nào cần xử lý."
               />
             ),
           }}
@@ -196,7 +198,7 @@ export function VolumeOperationsDashboard() {
               title: "Khoảng thời gian kỳ",
               render: (_, row) => (
                 <Typography.Text strong>
-                  {row.periodFrom} → {row.periodTo}
+                  {formatDate(row.periodFrom)} – {formatDate(row.periodTo)}
                 </Typography.Text>
               ),
             },
@@ -218,14 +220,14 @@ export function VolumeOperationsDashboard() {
               dataIndex: "status",
               render: (status) => (
                 <Tag color={status === "REOPENED" ? "orange" : "blue"}>
-                  {status === "REOPENED" ? "ĐÃ MỞ LẠI (CẦN SỬA)" : "ĐANG MỞ (CHỜ ĐỐI SOÁT)"}
+                  {status === "REOPENED" ? "Đã mở lại (Cần sửa)" : "Đang mở (Chờ đối soát)"}
                 </Tag>
               ),
             },
             {
-              title: "Lock Seq",
+              title: "Lần khóa",
               dataIndex: "lockSeq",
-              render: (seq) => <Badge count={seq} style={{ backgroundColor: "#8c8c8c" }} />,
+              render: (seq) => <Badge count={seq} showZero style={{ backgroundColor: "#8c8c8c" }} />,
             },
             {
               title: "Thao tác",
@@ -244,9 +246,9 @@ export function VolumeOperationsDashboard() {
       </Card>
 
       {/* Lối tắt nghiệp vụ nhanh */}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={12}>
-          <Card title="Lối tắt thao tác nhanh" size="small">
+      <Row gutter={[16, 16]} align="stretch">
+        <Col xs={24} md={12} style={{ display: "flex" }}>
+          <Card title="Lối tắt thao tác nhanh" size="small" style={{ width: "100%", height: "100%" }}>
             <Space direction="vertical" style={{ width: "100%" }}>
               <Link to="/volume/periods/new">
                 <Button block type="dashed" icon={<PlusOutlined />} style={{ textAlign: "left" }}>
@@ -267,8 +269,8 @@ export function VolumeOperationsDashboard() {
           </Card>
         </Col>
 
-        <Col xs={24} md={12}>
-          <Card title="Quy tắc nghiệp vụ Khai thác (F06)" size="small">
+        <Col xs={24} md={12} style={{ display: "flex" }}>
+          <Card title="Quy tắc nghiệp vụ Khai thác (F06)" size="small" style={{ width: "100%", height: "100%" }}>
             <ul style={{ margin: 0, paddingInlineStart: 20, color: "#595959", fontSize: 13 }}>
               <li>
                 <b>Kỳ sản lượng:</b> Ghi nhận theo khoảng thời gian (thường theo tháng) tương ứng với từng hợp đồng đang ACTIVE.

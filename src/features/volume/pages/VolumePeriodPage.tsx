@@ -13,6 +13,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Row,
   Select,
   Space,
@@ -26,7 +27,9 @@ import {
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
+  DeleteOutlined,
   DownloadOutlined,
+  EditOutlined,
   FileExcelOutlined,
   FilePdfOutlined,
   HistoryOutlined,
@@ -43,6 +46,7 @@ import { usePermission } from "@/features/auth";
 import { OtpSigningModal } from "@/features/esign";
 import { DateTimeText } from "@/shared/components/data/DateText";
 import { PageHeader } from "@/shared/components/page/PageHeader";
+import { formatDate } from "@/shared/lib/format";
 import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
 
 import {
@@ -51,7 +55,9 @@ import {
   useCommitVolumeImport,
   useConfirmVolumeRecords,
   useCreateVolumePeriod,
+  useDeleteVolumeRecord,
   useDiscardVolumeImport,
+  useUpdateVolumeRecord,
   useUploadVolumeImport,
   useVolumePeriods,
   useLockVolumePeriod,
@@ -253,11 +259,11 @@ function VolumeWorkspace() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Quyền hạn của Nhân viên Kinh doanh"
+          title="Quyền hạn của Nhân viên Kinh doanh"
           description="Bạn đang xem danh sách kỳ sản lượng của các khách hàng thuộc quản lý của phòng Kinh doanh để theo dõi tiến độ dịch vụ và doanh thu. Quyền sửa đổi, thêm bản ghi và chốt khóa kỳ thuộc trách nhiệm của phòng Khai thác."
         />
       )}
-      <Card style={{ marginBottom: 16 }}>
+      <Card size="small" style={{ marginBottom: 16 }}>
         <Space wrap>
           <Typography.Text strong>Lọc trạng thái:</Typography.Text>
           <Select
@@ -272,6 +278,7 @@ function VolumeWorkspace() {
             style={{ width: 160 }}
           />
           <DatePicker.RangePicker
+            format="DD/MM/YYYY"
             value={periodDates.map((date) => date ? dayjs(date) : null) as [Dayjs | null, Dayjs | null]}
             onChange={(dates) => setPeriodDates([dates?.[0]?.format("YYYY-MM-DD") ?? null, dates?.[1]?.format("YYYY-MM-DD") ?? null])}
             placeholder={["Từ ngày", "Đến ngày"]}
@@ -287,17 +294,18 @@ function VolumeWorkspace() {
           <Button icon={<ReloadOutlined />} onClick={() => void periods.refetch()}>Tải lại</Button>
         </Space>
       </Card>
-      <Card title={`Danh sách kỳ (${filteredPeriods.length})`} loading={periods.isLoading}>
-        {periods.isError ? <Alert type="error" showIcon message="Không tải được danh sách kỳ" description={errorMessage(periods.error)} /> : (
+      <Card size="small" title={`Danh sách kỳ (${filteredPeriods.length})`} loading={periods.isLoading}>
+        {periods.isError ? <Alert type="error" showIcon title="Không tải được danh sách kỳ" description={errorMessage(periods.error)} /> : (
           <Table
             rowKey="id"
+            size="middle"
             scroll={{ x: "max-content" }}
             dataSource={filteredPeriods}
             pagination={{ pageSize: 10 }}
             locale={{ emptyText: "Chưa có kỳ sản lượng" }}
             columns={[
-              { title: "Từ ngày", dataIndex: "periodFrom" },
-              { title: "Đến ngày", dataIndex: "periodTo" },
+              { title: "Từ ngày", dataIndex: "periodFrom", render: (v: string) => formatDate(v) },
+              { title: "Đến ngày", dataIndex: "periodTo", render: (v: string) => formatDate(v) },
               {
                 title: "Hợp đồng",
                 dataIndex: "contractId",
@@ -318,7 +326,7 @@ function VolumeWorkspace() {
                   </Tag>
                 ),
               },
-              { title: "Lock seq", dataIndex: "lockSeq" },
+              { title: "Lần khóa", dataIndex: "lockSeq", align: "center" },
               { title: "", render: (_: unknown, row) => <Link to={`/volume/periods/${row.id}`}><Button type="link">Mở chi tiết</Button></Link> },
             ]}
           />
@@ -400,22 +408,6 @@ function CreatePeriod() {
     reader.readAsText(file);
   };
 
-  const handleUseSamplePdf = async () => {
-    try {
-      const res = await fetch("/samples/bien_ban_san_luong_mau.pdf");
-      const blob = await res.blob();
-      const reader = new FileReader();
-      reader.onload = () => {
-        const text = String(reader.result || "");
-        const parsed = parsePdfVolumeText(text);
-        applyParsedPdf(parsed, "bien_ban_san_luong_mau.pdf");
-      };
-      reader.readAsText(blob);
-    } catch (err) {
-      message.error("Không tải được file mẫu: " + String(err));
-    }
-  };
-
   const submit = async (values: PeriodForm) => {
     try {
       const period = await create.mutateAsync({
@@ -473,13 +465,6 @@ function CreatePeriod() {
               >
                 <Button icon={<UploadOutlined />} type="default">Chọn file PDF từ máy tính</Button>
               </Upload>
-              <Button
-                type="dashed"
-                icon={<FilePdfOutlined style={{ color: "#ff4d4f" }} />}
-                onClick={() => void handleUseSamplePdf()}
-              >
-                Điền nhanh từ file PDF mẫu (Biên bản Sao Mai)
-              </Button>
             </Space>
             {extractedInfo && (
               <Alert
@@ -504,21 +489,8 @@ function CreatePeriod() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Hoặc chọn nhanh hợp đồng & kỳ chưa tạo"
-          description={
-            <Space direction="vertical" style={{ marginTop: 8 }}>
-              <Typography.Text type="secondary">
-                Lưu ý nghiệp vụ: Mỗi hợp đồng chỉ được có 1 kỳ trong cùng khoảng thời gian (không được chồng lấn). Kỳ tháng 10 và 11 đã có dữ liệu mẫu. Bạn có thể bấm chọn nhanh để tạo kỳ mới cho Tháng 12/2026:
-              </Typography.Text>
-              <Space wrap>
-                {contractOptions.slice(0, 3).map((c) => (
-                  <Button key={c.contractId} size="small" type="dashed" onClick={() => fillContract(c)}>
-                    Điền {c.contractNumber}
-                  </Button>
-                ))}
-              </Space>
-            </Space>
-          }
+          message="Lưu ý nghiệp vụ khi tạo kỳ sản lượng"
+          description="Mỗi hợp đồng chỉ có một kỳ sản lượng trong cùng khoảng thời gian (không được chồng lấn) và phải nằm trong thời hạn hiệu lực của hợp đồng."
         />
         <Form form={form} layout="vertical" onFinish={submit}>
           <Form.Item name="contractId" label="Hợp đồng áp dụng" rules={[{ required: true, message: "Chọn hoặc nhập hợp đồng" }]}>
@@ -572,8 +544,12 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const canLock = usePermission("Volume.Lock");
   const canReopen = usePermission("Volume.ReopenPeriod");
   const canHold = usePermission("PaymentSheet.Submit");
-  const canReadAudit = usePermission("Audit.Read") || usePermission("Audit.ReadAll");
+  const hasAuditRead = usePermission("Audit.Read");
+  const hasAuditReadAll = usePermission("Audit.ReadAll");
+  const canReadAudit = hasAuditRead || hasAuditReadAll;
   const batch = useBatchVolumeRecords(periodId);
+  const updateRecordMutation = useUpdateVolumeRecord(periodId);
+  const deleteRecordMutation = useDeleteVolumeRecord(periodId);
   const uploadImport = useUploadVolumeImport(periodId);
   const commitImport = useCommitVolumeImport(periodId);
   const discardImport = useDiscardVolumeImport(periodId);
@@ -616,6 +592,61 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const [onlyDiscrepancies, setOnlyDiscrepancies] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [otpAction, setOtpAction] = useState<"sign" | "lock" | null>(null);
+  const [editingRecord, setEditingRecord] = useState<VolumeRecord | null>(null);
+  const [editForm] = Form.useForm<{
+    serviceCode: string;
+    occurredOn: Dayjs;
+    quantity: number;
+    note?: string;
+  }>();
+  const editServiceCode = Form.useWatch("serviceCode", editForm);
+  const editService = contractServices.find((item) => item.value === editServiceCode);
+
+  const openEditRecord = (record: VolumeRecord) => {
+    setEditingRecord(record);
+    editForm.setFieldsValue({
+      serviceCode: record.serviceCode,
+      occurredOn: dayjs(record.occurredOn),
+      quantity: Number(record.quantity),
+      note: record.note ?? "",
+    });
+  };
+
+  const doSaveEditRecord = async () => {
+    if (!editingRecord) return;
+    try {
+      const values = await editForm.validateFields();
+      const matched = contractServices.find((item) => item.value === values.serviceCode);
+      await updateRecordMutation.mutateAsync({
+        recordId: editingRecord.id,
+        record: {
+          serviceCode: values.serviceCode,
+          occurredOn: values.occurredOn.format("YYYY-MM-DD"),
+          quantity: Number(values.quantity),
+          uom: matched?.uom ?? editingRecord.uom,
+          note: values.note?.trim() || undefined,
+          customerReportedQuantity: editingRecord.customerReportedQuantity ?? undefined,
+        },
+        version: editingRecord.version ?? 0,
+      });
+      updateRecordMutation.resetKey();
+      message.success("Đã cập nhật bản ghi sản lượng.");
+      setEditingRecord(null);
+    } catch (error) {
+      if (error && typeof error === "object" && "errorFields" in error) return;
+      message.error(errorMessage(error));
+    }
+  };
+
+  const doDeleteRecord = async (recordId: string) => {
+    try {
+      await deleteRecordMutation.mutateAsync(recordId);
+      deleteRecordMutation.resetKey();
+      message.success("Đã xóa bản ghi sản lượng.");
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  };
 
   if (period.isLoading) return <Spin />;
   if (period.isError || !period.data) {
@@ -858,7 +889,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
     <>
       <PageHeader
         title="Chi tiết kỳ sản lượng"
-        subtitle={`${data.periodFrom} – ${data.periodTo}`}
+        subtitle={`${formatDate(data.periodFrom)} – ${formatDate(data.periodTo)}`}
         extra={
           <Space>
             <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/volume")}>
@@ -879,13 +910,13 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
             >
               Biên bản ký (PDF)
             </Button>
-            {canLock && (
+            {data.status === "LOCKED" && !data.signedAt && canLock && (
               <Button
                 icon={<SafetyCertificateOutlined />}
                 loading={signPeriodMutation.isPending}
                 onClick={doSignPeriod}
               >
-                {data.signedAt ? "Ký lại xác nhận" : "Ký xác nhận"}
+                Ký xác nhận
               </Button>
             )}
             {canReadAudit && (
@@ -904,8 +935,13 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
               </Button>
             )}
             {editable && canLock && (
-              <Button type="primary" onClick={doLock} loading={lock.isPending}>
-                Khóa kỳ
+              <Button
+                type="primary"
+                icon={<SafetyCertificateOutlined />}
+                onClick={doLock}
+                loading={lock.isPending}
+              >
+                Khóa &amp; Ký xác nhận
               </Button>
             )}
           </Space>
@@ -916,11 +952,11 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Chế độ theo dõi của Nhân viên Kinh doanh"
+          title="Chế độ theo dõi của Nhân viên Kinh doanh"
           description="Bạn đang theo dõi tiến độ sản lượng của hợp đồng này. Bạn có quyền xem số liệu, xem tổng hợp và vết kiểm toán (Audit), nhưng không thể chỉnh sửa bản ghi hoặc chốt khóa kỳ."
         />
       )}
-      <Card title="Thông tin kỳ">
+      <Card size="small" title="Thông tin kỳ">
         <Descriptions column={{ xs: 1, sm: 2, lg: 4 }} size="small">
           <Descriptions.Item label="Hợp đồng">
             {contractQuery.data
@@ -979,7 +1015,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           </>
         )}
       </Card>
-      <Card title="Bản ghi sản lượng" style={{ marginTop: 16 }}>
+      <Card size="small" title="Bản ghi sản lượng" style={{ marginTop: 16 }}>
         {records.length === 0 ? (
           <Empty description="Chưa có bản ghi" />
         ) : (
@@ -1014,7 +1050,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                     <Tag>Thực tế</Tag>
                   ),
               },
-              { title: "Ngày", dataIndex: "occurredOn", width: 110 },
+              { title: "Ngày", dataIndex: "occurredOn", width: 110, render: (v: string) => formatDate(v) },
               {
                 title: "Số lượng",
                 render: (_, row) => (
@@ -1057,6 +1093,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         )}
       </Card>
       <Card
+        size="small"
         title={
           <Space wrap>
             <span>Đối chiếu & Nhật ký sản lượng 2 bên (Yêu cầu KH ↔ Thực tế)</span>
@@ -1130,7 +1167,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                       </Space>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          {ref.occurredOn} · {ref.uom}
+                          {formatDate(ref.occurredOn)} · {ref.uom}
                         </Typography.Text>
                       </div>
                     </div>
@@ -1240,12 +1277,51 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                   );
                 },
               },
+              ...(editable && canRecord
+                ? [
+                    {
+                      title: "Thao tác",
+                      width: 150,
+                      render: (_: unknown, pair: { request?: VolumeRecord; actual?: VolumeRecord }) => {
+                        const target = pair.actual ?? pair.request;
+                        if (!target) return null;
+                        return (
+                          <Space size={6}>
+                            <Button
+                              size="small"
+                              icon={<EditOutlined />}
+                              onClick={() => openEditRecord(target)}
+                            >
+                              Sửa
+                            </Button>
+                            <Popconfirm
+                              title="Xóa bản ghi sản lượng?"
+                              description={
+                                pair.actual && pair.request
+                                  ? "Thao tác này sẽ xóa bản ghi thực tế (Lần 2); bản ghi yêu cầu (Lần 1) vẫn được giữ lại để ghi nhận lại."
+                                  : "Bản ghi sẽ bị xóa khỏi kỳ sản lượng hiện tại."
+                              }
+                              okText="Xóa"
+                              cancelText="Hủy"
+                              okButtonProps={{ danger: true, loading: deleteRecordMutation.isPending }}
+                              onConfirm={() => void doDeleteRecord(target.id)}
+                            >
+                              <Button size="small" danger icon={<DeleteOutlined />}>
+                                Xóa
+                              </Button>
+                            </Popconfirm>
+                          </Space>
+                        );
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         )}
       </Card>
-      <Card title="Tổng hợp sản lượng (Tính cước theo SL thực tế)" loading={summary.isLoading} style={{ marginTop: 16 }}>
-        {summary.isError && <Alert type="error" showIcon message={errorMessage(summary.error)} />}
+      <Card size="small" title="Tổng hợp sản lượng (Tính cước theo SL thực tế)" loading={summary.isLoading} style={{ marginTop: 16 }}>
+        {summary.isError && <Alert type="error" showIcon title={errorMessage(summary.error)} />}
         {!summary.isError && <Table
           rowKey={(row) => `${row.serviceCode}:${row.uom}`}
           size="small"
@@ -1260,7 +1336,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         />}
       </Card>
       {canImport && editable && (
-        <Card title="Nhập sản lượng từ CSV / Excel" style={{ marginTop: 16 }}>
+        <Card size="small" title="Nhập sản lượng từ CSV / Excel" style={{ marginTop: 16 }}>
           <Space direction="vertical" style={{ width: "100%" }}>
             <Typography.Text type="secondary">
               Chọn tệp .csv hoặc .xlsx tối đa 10 MB. Hệ thống kiểm tra toàn bộ dữ liệu trước; chỉ đợt hợp lệ mới được ghi vào kỳ.
@@ -1282,20 +1358,56 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
               <Card size="small" type="inner" title={`Đợt nhập: ${importBatch.fileName}`}>
                 <Space direction="vertical" style={{ width: "100%" }}>
                   <Typography.Text>
-                    Trạng thái: <Tag color={importBatch.status === "VALIDATED" ? "green" : importBatch.status === "FAILED" ? "error" : "default"}>{importBatch.status}</Tag>
+                    Trạng thái:{" "}
+                    <Tag
+                      color={
+                        importBatch.status === "VALIDATED" || importBatch.status === "COMMITTED"
+                          ? "green"
+                          : importBatch.status === "FAILED"
+                            ? "error"
+                            : "default"
+                      }
+                    >
+                      {importBatch.status === "VALIDATED"
+                        ? "Hợp lệ"
+                        : importBatch.status === "FAILED"
+                          ? "Thất bại"
+                          : importBatch.status === "COMMITTED"
+                            ? "Đã ghi vào kỳ"
+                            : importBatch.status === "DISCARDED"
+                              ? "Đã hủy"
+                              : importBatch.status}
+                    </Tag>
                     · {importBatch.totalRows} dòng · {importBatch.errorRows} lỗi
                   </Typography.Text>
                   {importBatch.errors.length > 0 && (
                     <Table
                       size="small"
-                      rowKey={(error) => `${error.row}:${error.field}`}
+                      rowKey={(error, idx) => `${error.row}:${error.column ?? error.field ?? ""}:${idx}`}
                       pagination={{ pageSize: 5 }}
                       scroll={{ x: "max-content" }}
                       dataSource={importBatch.errors}
                       columns={[
                         { title: "Dòng", dataIndex: "row", width: 70 },
-                        { title: "Cột", dataIndex: "field", width: 120 },
-                        { title: "Mã lỗi", dataIndex: "code", width: 180 },
+                        {
+                          title: "Cột",
+                          key: "col",
+                          width: 140,
+                          render: (_, err) => {
+                            const col = err.column ?? err.field ?? "";
+                            const labels: Record<string, string> = {
+                              serviceCode: "Mã dịch vụ",
+                              occurredOn: "Ngày phát sinh",
+                              quantity: "Số lượng",
+                              customerReportedQuantity: "SL KH báo",
+                              uom: "Đơn vị tính",
+                              reference: "Số tham chiếu",
+                              note: "Ghi chú",
+                            };
+                            return labels[col] ?? (col || "—");
+                          },
+                        },
+                        { title: "Mã lỗi", dataIndex: "code", width: 185 },
                         { title: "Chi tiết", dataIndex: "message" },
                       ]}
                     />
@@ -1319,7 +1431,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         </Card>
       )}
       {canHold && (
-        <Card title="Giữ kỳ cho bảng thanh toán (Bộ phận Kế toán / Billing)" style={{ marginTop: 16 }}>
+        <Card size="small" title="Giữ kỳ cho bảng thanh toán (Bộ phận Kế toán / Billing)" style={{ marginTop: 16 }}>
           <Form form={holdForm} layout="inline" onFinish={submitHold}>
             <Form.Item name="sheetId" label="Mã bảng thanh toán" rules={[{ required: true, message: "Nhập mã bảng thanh toán" }]}>
               <Input placeholder="UUID bảng thanh toán" style={{ width: "100%", maxWidth: 320 }} />
@@ -1332,7 +1444,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         </Card>
       )}
       {canRecord && editable && (
-        <Card id="volume-record-form-card" title="Thêm bản ghi sản lượng mới (Quy trình 2 bước liên kết)" style={{ marginTop: 16 }}>
+        <Card size="small" id="volume-record-form-card" title="Thêm bản ghi sản lượng mới (Quy trình 2 bước liên kết)" style={{ marginTop: 16 }}>
           <Form
             form={recordForm}
             layout="vertical"
@@ -1515,6 +1627,72 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         {errorCodeOf(reopen.error) === "VOL_PERIOD_HELD_BY_BILLING" && (
           <Typography.Text type="danger">Kỳ đang bị Billing Hold nên không thể mở lại.</Typography.Text>
         )}
+      </Modal>
+      <Modal
+        open={editingRecord !== null}
+        title={
+          editingRecord?.recordKind === "REQUEST"
+            ? "Chỉnh sửa sản lượng (Lần 1 · Yêu cầu KH)"
+            : "Chỉnh sửa sản lượng (Lần 2 · Thực tế)"
+        }
+        okText="Lưu thay đổi"
+        cancelText="Hủy"
+        confirmLoading={updateRecordMutation.isPending}
+        onCancel={() => setEditingRecord(null)}
+        onOk={() => void doSaveEditRecord()}
+        destroyOnHidden
+      >
+        {editingRecord?.status === "CONFIRMED" && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title="Nếu thay đổi số lượng, ngày hoặc dịch vụ, bản ghi sẽ tự động quay về trạng thái Chờ đối soát để xác nhận lại."
+          />
+        )}
+        <Form form={editForm} layout="vertical">
+          <Form.Item
+            name="serviceCode"
+            label="Dịch vụ"
+            rules={[{ required: true, message: "Vui lòng chọn dịch vụ" }]}
+          >
+            <Select
+              disabled={editingRecord?.recordKind === "ACTUAL" && Boolean(editingRecord?.parentRecordId)}
+              options={contractServices.map((s) => ({
+                value: s.value,
+                label: `${s.value} — ${s.name} (${s.uom})`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="occurredOn"
+            label="Ngày phát sinh"
+            rules={[{ required: true, message: "Vui lòng chọn ngày phát sinh" }]}
+          >
+            <DatePicker
+              format="DD/MM/YYYY"
+              style={{ width: "100%" }}
+              disabledDate={(current) =>
+                Boolean(current && (current.isBefore(dayjs(data.periodFrom), "day") || current.isAfter(dayjs(data.periodTo), "day")))
+              }
+            />
+          </Form.Item>
+          <Form.Item
+            name="quantity"
+            label={`Số lượng (${editService?.uom ?? editingRecord?.uom ?? ""})`}
+            rules={[{ required: true, message: "Vui lòng nhập số lượng > 0" }]}
+          >
+            <InputNumber
+              min={0.001}
+              step={1}
+              precision={3}
+              style={{ width: "100%" }}
+            />
+          </Form.Item>
+          <Form.Item name="note" label="Ghi chú">
+            <Input.TextArea rows={2} placeholder="Ghi chú lý do điều chỉnh (tùy chọn)..." />
+          </Form.Item>
+        </Form>
       </Modal>
       <OtpSigningModal
         open={otpAction !== null}

@@ -1,5 +1,7 @@
-import { Alert, Button } from "antd";
+import { useEffect, useRef } from "react";
+import { Alert, App, Button } from "antd";
 import { CopyOutlined, EditOutlined } from "@ant-design/icons";
+import { Link } from "react-router-dom";
 
 import { useSession } from "@/features/auth";
 import type { HistoryEntry, InstanceView } from "@/features/workflow";
@@ -14,8 +16,21 @@ function lastEntry(instance: InstanceView, actions: string[]): HistoryEntry | un
 
 export function StatusCard({ instance }: { instance: InstanceView }) {
   const { me } = useSession();
+  const { message } = App.useApp();
+  const toastedRef = useRef<string | null>(null);
   const isSubmitter = instance.submitter.id === me.id;
   const current = instance.steps.find((step) => step.state === "CURRENT");
+
+  useEffect(() => {
+    if (instance.status !== "APPROVED") return;
+    const key = `${instance.id}:${instance.completedAt ?? ""}`;
+    if (toastedRef.current === key) return;
+    toastedRef.current = key;
+    message.success({
+      content: `Đã hoàn tất phê duyệt lúc ${formatDateTime(instance.completedAt)}.`,
+      duration: 1.5,
+    });
+  }, [instance.completedAt, instance.id, instance.status, message]);
 
   switch (instance.status) {
     case "RUNNING": {
@@ -46,7 +61,7 @@ export function StatusCard({ instance }: { instance: InstanceView }) {
           <Alert
             type="success"
             showIcon
-            title={`You approved at ${formatDateTime(myVote.at)}, waiting for ${waiting} more.`}
+            title={`Bạn đã phê duyệt lúc ${formatDateTime(myVote.at)}, đang chờ thêm ${waiting} người duyệt.`}
           />
         );
       }
@@ -62,13 +77,17 @@ export function StatusCard({ instance }: { instance: InstanceView }) {
               type="info"
               showIcon
               style={{ marginBottom: 12 }}
-              title={`Your assigned step (${myDone.name}) đã được xử lý lúc ${formatDateTime(myDone.completedAt)} bởi ${myDone.actedBy?.fullName ?? "—"}.`}
+              title={
+                myDone.actedBy?.id === me.id
+                  ? `Bạn đã xử lý bước ${myDone.name} lúc ${formatDateTime(myDone.completedAt)}.`
+                  : `Bước ${myDone.name} đã được ${myDone.actedBy?.fullName ?? "người duyệt"} xử lý lúc ${formatDateTime(myDone.completedAt)}.`
+              }
             />
           )}
           <Alert
             type={due?.overdue ? "warning" : "info"}
             showIcon
-            title={`Waiting at step ${current.order}. ${current.name} – ${current.assignees.map((person) => person.fullName).join(", ")}${due ? ` · ${due.text}` : ""}`}
+            title={`Đang chờ ở bước ${current.order}. ${current.name} – ${current.assignees.map((person) => person.fullName).join(", ")}${due ? ` · ${due.text}` : ""}`}
           />
         </>
       );
@@ -79,31 +98,32 @@ export function StatusCard({ instance }: { instance: InstanceView }) {
         <Alert
           type="warning"
           showIcon
-          title="Document needs revision"
+          title="Hồ sơ cần chỉnh sửa"
           description={
             entry?.comment ? `“${entry.comment}” – ${entry.user.fullName ?? "—"}` : undefined
           }
           action={
             isSubmitter ? (
-              <DocumentLink type={instance.documentType} id={instance.documentId}>
-                <Button size="small" icon={<EditOutlined />}>
-                  Sửa hồ sơ
-                </Button>
-              </DocumentLink>
+              instance.documentType === "CONTRACT" ? (
+                <Link to={`/contracts/${instance.documentId}/edit`}>
+                  <Button size="small" icon={<EditOutlined />}>
+                    Sửa hồ sơ
+                  </Button>
+                </Link>
+              ) : (
+                <DocumentLink type={instance.documentType} id={instance.documentId}>
+                  <Button size="small" icon={<EditOutlined />}>
+                    Sửa hồ sơ
+                  </Button>
+                </DocumentLink>
+              )
             ) : undefined
           }
         />
       );
     }
     case "APPROVED":
-      return (
-        <Alert
-          type="success"
-          showIcon
-          title={`Completed ${formatDateTime(instance.completedAt)}.`}
-          description="Electronic signature status (if any) is shown on the original document."
-        />
-      );
+      return null;
     case "REJECTED": {
       const entry = lastEntry(instance, ["REJECT"]);
       const suggestion =
@@ -140,7 +160,7 @@ export function StatusCard({ instance }: { instance: InstanceView }) {
       );
     }
     case "CANCELLED":
-      return <Alert type="info" showIcon title="Workflow cancelled (document cancelled)." />;
+      return <Alert type="info" showIcon title="Quy trình duyệt đã hủy (hồ sơ đã bị hủy)." />;
     default:
       return null;
   }

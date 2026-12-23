@@ -61,38 +61,38 @@ const MESSAGES: Record<string, string> = {
   WF_INSTANCE_NOT_FOUND: "Không tìm thấy luồng duyệt.",
   WF_STEP_NOT_FOUND: "Không tìm thấy bước duyệt.",
 
-  CUS_TAX_CODE_DUPLICATE: "Tax code already exists.",
-  CUS_TAX_CODE_INVALID: "Tax code must be 10 or 13 digits (0101234567-001).",
-  CUS_NOT_FOUND: "Customer not found, or you do not have permission to view it.",
-  CUS_VERSION_CONFLICT: "This customer was just updated by someone else.",
+  CUS_TAX_CODE_DUPLICATE: "Mã số thuế đã tồn tại trong hệ thống.",
+  CUS_TAX_CODE_INVALID: "Mã số thuế phải gồm 10 hoặc 13 chữ số (vd: 0101234567-001).",
+  CUS_NOT_FOUND: "Không tìm thấy khách hàng hoặc bạn không có quyền xem.",
+  CUS_VERSION_CONFLICT: "Hồ sơ khách hàng vừa được người khác cập nhật.",
 
-  CTR_NOT_FOUND: "Contract not found, or you do not have permission to view it.",
-  CTR_NOT_EDITABLE: "A contract can only be edited while in Draft or Change requested status.",
+  CTR_NOT_FOUND: "Không tìm thấy hợp đồng hoặc bạn không có quyền xem.",
+  CTR_NOT_EDITABLE: "Chỉ được sửa hợp đồng khi đang ở trạng thái Nháp hoặc Yêu cầu sửa.",
   CTR_CUSTOMER_NOT_ACTIVE:
-    "The customer is suspended – a new contract cannot be created or submitted for approval.",
+    "Khách hàng đang tạm ngưng – không thể tạo hoặc gửi duyệt hợp đồng mới.",
   CTR_ATTACHMENT_REQUIRED: "Hồ sơ chưa đáp ứng yêu cầu nội dung hoặc tệp đính kèm theo cấu hình.",
-  CTR_UNKNOWN_SERVICE: "A service code is no longer in the catalog.",
-  CTR_ALREADY_IN_WORKFLOW: "The contract is already in an approval workflow.",
+  CTR_UNKNOWN_SERVICE: "Có mã dịch vụ không còn hoạt động trong danh mục.",
+  CTR_ALREADY_IN_WORKFLOW: "Hợp đồng đang nằm trong một luồng phê duyệt khác.",
   CTR_CANCEL_REASON_REQUIRED:
     "Hủy hợp đồng đã duyệt hoặc đang hiệu lực cần lý do ít nhất 10 ký tự sau khi bỏ khoảng trắng đầu/cuối.",
-  CTR_CRITICAL_FIELD_READONLY: "Critical terms can only be changed through an addendum.",
-  CTR_VERSION_CONFLICT: "This contract was just updated by someone else.",
-  ADD_NOT_FOUND: "Addendum not found, or you do not have permission to view it.",
+  CTR_CRITICAL_FIELD_READONLY: "Các điều khoản trọng yếu chỉ được thay đổi thông qua phụ lục.",
+  CTR_VERSION_CONFLICT: "Hợp đồng vừa được người khác cập nhật.",
+  ADD_NOT_FOUND: "Không tìm thấy phụ lục hoặc bạn không có quyền xem.",
   ADD_EXTENSION_WINDOW:
-    "Extension is only allowed when the contract has ≤ 90 days left or expires within 30 days.",
-  ADD_EXTENSION_PENDING: "The contract already has a pending extension addendum.",
+    "Chỉ được gia hạn khi hợp đồng còn tối đa 90 ngày hiệu lực hoặc hết hạn trong vòng 30 ngày.",
+  ADD_EXTENSION_PENDING: "Hợp đồng đang có một phụ lục gia hạn chờ xử lý.",
   ADD_EFFECTIVE_OUT_OF_CONTRACT:
-    "The addendum effective date falls outside the contract's validity period.",
+    "Ngày hiệu lực của phụ lục nằm ngoài khoảng thời gian hiệu lực của hợp đồng.",
 
-  PRC_NOT_FOUND: "Price list not found, or you do not have permission to view it.",
+  PRC_NOT_FOUND: "Không tìm thấy bảng giá hoặc bạn không có quyền xem.",
   PRC_OVERLAP:
-    "The effective period overlaps another price list. Create a new version from the current price list.",
+    "Khoảng thời gian hiệu lực bị trùng với bảng giá khác. Vui lòng đổi ngày hoặc tạo phiên bản mới từ bảng giá hiện hành.",
   PRC_RETROACTIVE_BILLED:
-    "A payment statement has already been issued for this period – prices cannot be changed retroactively.",
-  PRC_VERSION_CONFLICT: "A newer version is already being drafted or awaiting approval.",
-  PRC_VERSION_NOT_LATEST: "A new version can only be created from the latest approved version.",
+    "Kỳ này đã lập bảng thanh toán – không thể thay đổi đơn giá hồi tố.",
+  PRC_VERSION_CONFLICT: "Đang có phiên bản mới hơn ở trạng thái nháp hoặc chờ duyệt.",
+  PRC_VERSION_NOT_LATEST: "Chỉ được tạo phiên bản mới từ phiên bản đã duyệt mới nhất.",
   PRC_USED_IN_BILLING:
-    "This price list has been used to issue a payment statement – it cannot be edited.",
+    "Bảng giá này đã được sử dụng để lập bảng thanh toán – không thể chỉnh sửa.",
 
   // Module Volume (F06) - Thông báo lỗi nghiệp vụ Khai thác & Sản lượng
   VOL_PERIOD_NOT_FOUND: "Không tìm thấy kỳ sản lượng yêu cầu.",

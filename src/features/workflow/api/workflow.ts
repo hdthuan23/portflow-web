@@ -153,14 +153,19 @@ export interface ActOnStep {
   action: ApprovalActionType;
   comment?: string;
   expectedVersion?: number;
+  otpChallengeId?: string;
 }
 
 export function actOnStep(input: ActOnStep, idempotencyKey: string): Promise<ActionResponse> {
+  const headers: Record<string, string> = {
+    ...idempotencyHeader(idempotencyKey).headers,
+    ...(input.otpChallengeId ? { "X-Signing-Otp-Challenge": input.otpChallengeId } : {}),
+  };
   return http
     .post<ActionResponse>(
       `/v1/workflow-instances/${input.instanceId}/steps/${input.stepId}/${ACTION_PATH[input.action]}`,
       { comment: input.comment || null, expectedVersion: input.expectedVersion ?? null },
-      idempotencyHeader(idempotencyKey),
+      { headers },
     )
     .then((res) => res.data);
 }

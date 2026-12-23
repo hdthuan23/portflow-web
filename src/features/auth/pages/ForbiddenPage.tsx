@@ -5,8 +5,8 @@ export function ForbiddenPage() {
   return (
     <Result
       status="403"
-      title="Access denied"
-      subTitle="You do not have permission to access this page. Contact an administrator if you need access."
+      title="Không có quyền truy cập"
+      subTitle="Bạn không có quyền truy cập trang này. Vui lòng liên hệ quản trị viên nếu cần được cấp quyền."
       extra={
         <Link to="/">
           <Button type="primary">Về Inbox</Button>

@@ -260,9 +260,9 @@ export function WorkflowEditor({ definition }: Props) {
     { key: "copy", label: "Sao chép JSON" },
     { key: "download", label: "Tải JSON" },
     ...(readOnly ? [] : [{ key: "import", label: "Nhập JSON từ tệp" }]),
-    { key: "history", label: "Lịch sử version" },
+    { key: "history", label: "Lịch sử phiên bản" },
     ...(definition.status === "RETIRED"
-      ? [{ key: "reactivate", label: "Kích hoạt lại version này" }]
+      ? [{ key: "reactivate", label: "Kích hoạt lại phiên bản này" }]
       : []),
   ];
 
@@ -290,7 +290,7 @@ export function WorkflowEditor({ definition }: Props) {
       />
       {readOnly ? (
         <Button type="primary" loading={clone.isPending} onClick={cloneThis}>
-          Tạo bản nháp từ version này
+          Tạo bản nháp từ phiên bản này
         </Button>
       ) : (
         <>
@@ -346,7 +346,7 @@ export function WorkflowEditor({ definition }: Props) {
         </Form.Item>
         <Form.Item
           label="Khi duyệt xong"
-          extra="Signing only applies when the document type also has “cần ký” enabled (Admin › Document types)."
+          extra="Chỉ kích hoạt ký số khi loại hồ sơ cũng bật “Cần ký số” tại Quản trị › Loại hồ sơ."
           style={{ marginBottom: 12 }}
         >
           <Checkbox
@@ -485,13 +485,13 @@ export function WorkflowEditor({ definition }: Props) {
           style={{ marginBottom: 16 }}
           title={
             definition.status === "ACTIVE"
-              ? "Đây là version đang áp dụng – không sửa trực tiếp."
-              : `Version này đã ngừng áp dụng${definition.updatedAt ? ` từ ${formatDateTime(definition.updatedAt)}` : ""}.`
+              ? "Đây là phiên bản đang áp dụng – không sửa trực tiếp."
+              : `Phiên bản này đã ngừng áp dụng${definition.updatedAt ? ` từ ${formatDateTime(definition.updatedAt)}` : ""}.`
           }
-          description="Documents already submitted keep using the version from submission time. To make changes, create a draft from this version and activate it."
+          description="Các hồ sơ đã gửi duyệt trước đó vẫn chạy tiếp theo phiên bản tại thời điểm gửi. Để thay đổi, hãy tạo bản nháp từ phiên bản này rồi kích hoạt."
           action={
             <Button size="small" loading={clone.isPending} onClick={cloneThis}>
-              Tạo bản nháp từ version này
+              Tạo bản nháp từ phiên bản này
             </Button>
           }
         />

@@ -490,7 +490,15 @@
   justify-content: flex-end;
 }
 .cus-detail-actions .ant-btn {
+  height: 36px;
   border-radius: 8px;
+  font-size: 13px;
+  padding-inline: 14px;
+}
+.cus-detail-actions .ant-btn-primary {
+  height: 36px;
+  border-radius: 8px;
+  font-size: 13px;
 }
 .cus-detail-grid {
   display: grid;

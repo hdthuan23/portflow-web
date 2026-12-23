@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -40,6 +40,9 @@ interface Props {
   documentNumber: string;
   loadPdf: () => Promise<ContractPdf>;
   allowCommenting?: boolean;
+  requiresESign?: boolean;
+  versionKey?: string | null;
+  height?: number;
 }
 
 export function InlinePdfReviewPanel({
@@ -48,42 +51,36 @@ export function InlinePdfReviewPanel({
   documentNumber,
   loadPdf,
   allowCommenting = true,
+  requiresESign = true,
+  versionKey,
+  height = 680,
 }: Props) {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [pdfMeta, setPdfMeta] = useState<ContractPdf | null>(null);
-  const [pdfLoading, setPdfLoading] = useState(true);
-  const [pdfError, setPdfError] = useState<string | null>(null);
-  const [reloadTick, setReloadTick] = useState(0);
-
   const [sectionRef, setSectionRef] = useState("");
   const [content, setContent] = useState("");
 
+  const pdfQuery = useQuery({
+    queryKey: ["inline-pdf", documentType, documentId, versionKey ?? ""],
+    queryFn: () => loadPdf(),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  const pdfMeta = pdfQuery.data ?? null;
+  const pdfLoading = pdfQuery.isPending || pdfQuery.isFetching;
+  const pdfError = pdfQuery.error ? errorMessage(pdfQuery.error) : null;
+  const pdfUrl = useMemo(
+    () => (pdfMeta ? URL.createObjectURL(pdfMeta.content) : null),
+    [pdfMeta],
+  );
+
   useEffect(() => {
-    let active = true;
-    let objectUrl: string | null = null;
-    setPdfLoading(true);
-    setPdfError(null);
-    loadPdf()
-      .then((pdf) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(pdf.content);
-        setPdfMeta(pdf);
-        setPdfUrl(objectUrl);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setPdfError(errorMessage(error));
-      })
-      .finally(() => {
-        if (active) setPdfLoading(false);
-      });
     return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     };
-  }, [documentId, reloadTick, loadPdf]);
+  }, [pdfUrl]);
 
   const notesKey = ["review-notes", documentType, documentId];
   const notesQuery = useQuery({
@@ -128,19 +125,31 @@ export function InlinePdfReviewPanel({
   const openNotesCount = (notesQuery.data ?? []).filter((n) => !n.resolved).length;
 
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={24} xl={15}>
+    <Row gutter={[16, 16]} align="stretch" style={{ height: "100%" }}>
+      <Col xs={24} xl={15} style={{ display: "flex" }}>
         <Card
           size="small"
+          style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column" }}
+          styles={{ body: { flex: 1, display: "flex", flexDirection: "column" } }}
           title={
-            <Space wrap>
-              <span>Tài liệu trực tiếp ({documentNumber})</span>
+            <Space size={6}>
+              <span>Tài liệu trực tiếp</span>
               {pdfMeta &&
-                (pdfMeta.draft ? (
-                  <Tag color="gold">Bản dự thảo</Tag>
+                (pdfMeta.signed ? (
+                  <Tag color="green" icon={<SafetyCertificateOutlined />} style={{ marginInlineEnd: 0 }}>
+                    Đã ký (Có dấu mộc)
+                  </Tag>
+                ) : pdfMeta.draft ? (
+                  <Tag color="gold" style={{ marginInlineEnd: 0 }}>
+                    Bản dự thảo
+                  </Tag>
+                ) : requiresESign ? (
+                  <Tag color="blue" icon={<SafetyCertificateOutlined />} style={{ marginInlineEnd: 0 }}>
+                    Chính thức (Chưa ký)
+                  </Tag>
                 ) : (
-                  <Tag color="green" icon={<SafetyCertificateOutlined />}>
-                    Bản chính khóa cứng
+                  <Tag color="green" icon={<SafetyCertificateOutlined />} style={{ marginInlineEnd: 0 }}>
+                    Chính thức (Đã duyệt)
                   </Tag>
                 ))}
             </Space>
@@ -150,7 +159,7 @@ export function InlinePdfReviewPanel({
               <Button
                 size="small"
                 icon={<ReloadOutlined />}
-                onClick={() => setReloadTick((t) => t + 1)}
+                onClick={() => void pdfQuery.refetch()}
                 loading={pdfLoading}
               >
                 Tải lại
@@ -191,7 +200,7 @@ export function InlinePdfReviewPanel({
               src={pdfUrl}
               style={{
                 width: "100%",
-                height: 680,
+                height,
                 border: "1px solid #d9d9d9",
                 borderRadius: 6,
                 background: "#f5f5f5",
@@ -200,17 +209,23 @@ export function InlinePdfReviewPanel({
           ) : null}
         </Card>
       </Col>
-      <Col xs={24} xl={9}>
+      <Col xs={24} xl={9} style={{ display: "flex" }}>
         <Card
           size="small"
+          style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column" }}
+          styles={{ body: { flex: 1, display: "flex", flexDirection: "column" } }}
           title={
             <Space>
               <MessageOutlined />
-              <span>Ghi chú chỉnh sửa</span>
+              <span>Ghi chú theo điều khoản</span>
               {openNotesCount > 0 && <Tag color="orange">{openNotesCount} chưa xử lý</Tag>}
             </Space>
           }
         >
+          <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
+            Góp ý chi tiết từng mục trên PDF; bấm &lsquo;Yêu cầu sửa&rsquo; ở thanh phía trên để trả
+            hồ sơ về cho người lập.
+          </Typography.Paragraph>
           {allowCommenting && (
             <Space direction="vertical" style={{ width: "100%", marginBottom: 16 }} size={8}>
               <Input
@@ -233,80 +248,82 @@ export function InlinePdfReviewPanel({
                 disabled={content.trim().length < 3}
                 onClick={() => addMutation.mutate()}
               >
-                Lưu ghi chú chỉnh sửa
+                Lưu ghi chú
               </Button>
             </Space>
           )}
-          {notesQuery.isLoading ? (
-            <Spin />
-          ) : (notesQuery.data ?? []).length === 0 ? (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="Chưa có ghi chú chỉnh sửa nào cho tài liệu này."
-            />
-          ) : (
-            <List
-              size="small"
-              dataSource={notesQuery.data}
-              renderItem={(note) => (
-                <List.Item
-                  style={{
-                    opacity: note.resolved ? 0.65 : 1,
-                    background: note.resolved ? "#fafafa" : "#fffbe6",
-                    borderRadius: 6,
-                    padding: "8px 10px",
-                    marginBottom: 8,
-                    border: note.resolved ? "1px solid #f0f0f0" : "1px solid #ffe58f",
-                  }}
-                >
-                  <div style={{ width: "100%" }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 8,
-                        marginBottom: 4,
-                      }}
-                    >
-                      <Typography.Text strong style={{ fontSize: 13 }}>
-                        {note.authorName}
-                      </Typography.Text>
-                      <Button
-                        size="small"
-                        type={note.resolved ? "default" : "link"}
-                        icon={<CheckCircleOutlined />}
-                        loading={resolveMutation.isPending}
-                        onClick={() =>
-                          resolveMutation.mutate({ noteId: note.id, resolved: !note.resolved })
-                        }
+          <div style={{ flex: 1, overflowY: "auto", maxHeight: Math.max(260, height - 120) }}>
+            {notesQuery.isLoading ? (
+              <Spin />
+            ) : (notesQuery.data ?? []).length === 0 ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Chưa có ghi chú theo điều khoản nào cho tài liệu này."
+              />
+            ) : (
+              <List
+                size="small"
+                dataSource={notesQuery.data}
+                renderItem={(note) => (
+                  <List.Item
+                    style={{
+                      opacity: note.resolved ? 0.65 : 1,
+                      background: note.resolved ? "#fafafa" : "#fffbe6",
+                      borderRadius: 6,
+                      padding: "8px 10px",
+                      marginBottom: 8,
+                      border: note.resolved ? "1px solid #f0f0f0" : "1px solid #ffe58f",
+                    }}
+                  >
+                    <div style={{ width: "100%" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                          marginBottom: 4,
+                        }}
                       >
-                        {note.resolved ? "Mở lại" : "Đã sửa"}
-                      </Button>
-                    </div>
-                    {note.sectionRef && (
-                      <div style={{ marginBottom: 4 }}>
-                        <Tag color="blue">{note.sectionRef}</Tag>
+                        <Typography.Text strong style={{ fontSize: 13 }}>
+                          {note.authorName}
+                        </Typography.Text>
+                        <Button
+                          size="small"
+                          type={note.resolved ? "default" : "link"}
+                          icon={<CheckCircleOutlined />}
+                          loading={resolveMutation.isPending}
+                          onClick={() =>
+                            resolveMutation.mutate({ noteId: note.id, resolved: !note.resolved })
+                          }
+                        >
+                          {note.resolved ? "Mở lại" : "Đã sửa"}
+                        </Button>
                       </div>
-                    )}
-                    <Typography.Paragraph
-                      style={{
-                        marginBottom: 4,
-                        whiteSpace: "pre-wrap",
-                        textDecoration: note.resolved ? "line-through" : "none",
-                      }}
-                    >
-                      {note.content}
-                    </Typography.Paragraph>
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                      <RelativeTime value={note.createdAt} />
-                      {note.resolved ? " · Đã xử lý" : ""}
-                    </Typography.Text>
-                  </div>
-                </List.Item>
-              )}
-            />
-          )}
+                      {note.sectionRef && (
+                        <div style={{ marginBottom: 4 }}>
+                          <Tag color="blue">{note.sectionRef}</Tag>
+                        </div>
+                      )}
+                      <Typography.Paragraph
+                        style={{
+                          marginBottom: 4,
+                          whiteSpace: "pre-wrap",
+                          textDecoration: note.resolved ? "line-through" : "none",
+                        }}
+                      >
+                        {note.content}
+                      </Typography.Paragraph>
+                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                        <RelativeTime value={note.createdAt} />
+                        {note.resolved ? " · Đã xử lý" : ""}
+                      </Typography.Text>
+                    </div>
+                  </List.Item>
+                )}
+              />
+            )}
+          </div>
         </Card>
       </Col>
     </Row>

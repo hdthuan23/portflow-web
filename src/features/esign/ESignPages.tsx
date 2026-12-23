@@ -24,6 +24,7 @@ import { http } from "@/shared/lib/http";
 import { errorMessage } from "@/shared/lib/problem";
 import { idempotencyHeader, useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
 import { DateTimeText } from "@/shared/components/data/DateText";
+import { PageHeader } from "@/shared/components/page/PageHeader";
 import { StatusTag } from "@/shared/components/status/StatusTag";
 import { documentTypeLabel, statusLabel } from "@/shared/lib/statusLabels";
 import { WorkflowProgressCard } from "@/features/workflow";
@@ -104,6 +105,7 @@ export function SigningPanel({
     void cache.invalidateQueries({ queryKey: ["signing"] });
     void cache.invalidateQueries({ queryKey: ["contracts"] });
     void cache.invalidateQueries({ queryKey: ["contract"] });
+    void cache.invalidateQueries({ queryKey: ["addendum"] });
     void cache.invalidateQueries({ queryKey: ["billing"] });
     void cache.invalidateQueries({ queryKey: ["payment-sheet"] });
     void cache.invalidateQueries({ queryKey: ["esign-documents"] });
@@ -127,9 +129,11 @@ export function SigningPanel({
   const send = useIdempotentMutation(
     (otpChallengeId: string, key) => {
       const endpoint =
-        documentType === "ADDENDUM"
-          ? `/v1/addenda/${documentId}/send-esign`
-          : `/v1/payment-sheets/${documentId}/send-esign`;
+        documentType === "CONTRACT"
+          ? `/v1/contracts/${documentId}/send-esign`
+          : documentType === "ADDENDUM"
+            ? `/v1/addenda/${documentId}/send-esign`
+            : `/v1/payment-sheets/${documentId}/send-esign`;
       return http.post(endpoint, null, {
         headers: {
           ...idempotencyHeader(key).headers,
@@ -171,12 +175,14 @@ export function SigningPanel({
         title="Ký điện tử giả lập"
         description="Theo dõi phiên ký, tải tài liệu và xem lịch sử xử lý. Bản ký simulator phục vụ kiểm thử, không phải chữ ký số pháp lý."
       />
-      {documentType === "CONTRACT" && (
+      {(documentType === "CONTRACT" ||
+        documentType === "ADDENDUM" ||
+        documentType === "PAYMENT_SHEET") && (
         <Alert
           type="info"
           showIcon
-          title="Hợp đồng được gửi ký tự động sau khi duyệt"
-          description="Nếu chưa có phiên ký, hãy làm mới và kiểm tra tiến trình xử lý. Phiên cần xử lý có thể được quản trị thử lại tại màn Xử lý phiên ký."
+          title="Ban Giám đốc xác thực OTP SMS để ký điện tử"
+          description="Sau khi hồ sơ được phê duyệt, Ban Giám đốc xác thực mã OTP gửi về điện thoại để tiến hành ký điện tử và đóng dấu mộc tròn đỏ công ty lên tài liệu."
         />
       )}
       <Flex justify="space-between" gap={12} wrap>
@@ -185,7 +191,10 @@ export function SigningPanel({
           <Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>
             Làm mới
           </Button>
-          {canSend && (documentType === "PAYMENT_SHEET" || documentType === "ADDENDUM") && (
+          {canSend &&
+            (documentType === "CONTRACT" ||
+              documentType === "PAYMENT_SHEET" ||
+              documentType === "ADDENDUM") && (
             <Button
               type="primary"
               icon={<FileProtectOutlined aria-hidden />}
@@ -196,7 +205,7 @@ export function SigningPanel({
                 setOtpOpen(true);
               }}
             >
-              Gửi ký
+              Ký điện tử
             </Button>
           )}
         </Space>
@@ -330,7 +339,7 @@ export function SigningPanel({
                   <b>{labels[e.toStatus] ?? e.toStatus}</b>{" "}
                   {!e.applied && <Tag>Bỏ qua cập nhật cũ</Tag>}
                   <div>
-                    <DateTimeText value={e.at} />
+                    <DateTimeText value={e.at} showSeconds />
                   </div>
                 </>
               ),
@@ -376,80 +385,183 @@ export function SigningPanel({
 export function ESignPage() {
   const [params, setParams] = useSearchParams();
   const id = params.get("documentId");
-  const { hasPermission } = useSession();
-  const documentType =
-    params.get("documentType") === "PAYMENT_SHEET" ||
+  const { me, hasPermission } = useSession();
+  const isDirector = me.roles.includes("DIRECTOR");
+  const requestedType = params.get("documentType");
+  const documentType: "CONTRACT" | "ADDENDUM" | "PAYMENT_SHEET" =
+    requestedType === "PAYMENT_SHEET" ||
     (!hasPermission("Contract.Read") && hasPermission("PaymentSheet.Read"))
       ? "PAYMENT_SHEET"
-      : "CONTRACT";
+      : requestedType === "ADDENDUM"
+        ? "ADDENDUM"
+        : "CONTRACT";
   const isPayment = documentType === "PAYMENT_SHEET";
+  const isAddendum = documentType === "ADDENDUM";
   const canRead = hasPermission(isPayment ? "PaymentSheet.Read" : "Contract.Read");
+  const canReadCustomers = hasPermission("Customer.Read");
+  const [customerId, setCustomerId] = useState<string | undefined>();
   const [search, setSearch] = useState("");
   const queryText = useDeferredValue(search);
+  const customersQuery = useQuery({
+    queryKey: ["esign-customers"],
+    queryFn: () =>
+      http
+        .get<{ items: { id: string; code: string; name: string }[] }>("/v1/customers", {
+          params: { size: 100 },
+        })
+        .then((r) => r.data.items),
+    enabled: canReadCustomers,
+    staleTime: 60_000,
+  });
+  const customerNameById = new Map((customersQuery.data ?? []).map((c) => [c.id, c.name]));
   const documents = useQuery({
-    queryKey: ["esign-documents", documentType, queryText],
+    queryKey: ["esign-documents", documentType, queryText, customerId ?? "", customersQuery.data?.length ?? 0],
     queryFn: async () => {
       if (isPayment) {
-        const { data } = await http.get<{ items: PaymentSheet[] }>("/v1/payment-sheets", {
-          params: { size: 100, q: queryText || undefined },
-        });
-        return data.items.map((s) => ({
-          value: s.id,
-          label: `${s.number} · ${statusLabel("PAYMENT_SHEET", s.status)}`,
-        }));
+        const { data } = await http.get<{ items: (PaymentSheet & { customerId?: string })[] }>(
+          "/v1/payment-sheets",
+          {
+            params: { size: 100, q: queryText || undefined },
+          },
+        );
+        return data.items
+          .filter((s) => !customerId || s.customerId === customerId)
+          .map((s) => {
+            const cust = s.customerId ? customerNameById.get(s.customerId) : undefined;
+            return {
+              value: s.id,
+              label: `${s.number}${cust ? ` · ${cust}` : ""} · ${statusLabel("PAYMENT_SHEET", s.status)}`,
+            };
+          });
+      }
+      if (isAddendum) {
+        const [{ data }, contractsRes] = await Promise.all([
+          http.get<{
+            items: { id: string; contractId: string; number: string; status: string }[];
+          }>("/v1/addenda", { params: { size: 100, q: queryText || undefined } }),
+          customerId || canReadCustomers
+            ? http.get<{
+                items: {
+                  contract: { id: string; customerId: string };
+                  customerName?: string | null;
+                }[];
+              }>("/v1/contracts", { params: { size: 100 } })
+            : Promise.resolve({ data: { items: [] } }),
+        ]);
+        const contractMap = new Map(
+          contractsRes.data.items.map((r) => [
+            r.contract.id,
+            {
+              customerId: r.contract.customerId,
+              customerName: r.customerName ?? customerNameById.get(r.contract.customerId),
+            },
+          ]),
+        );
+        return data.items
+          .filter((a) => !customerId || contractMap.get(a.contractId)?.customerId === customerId)
+          .map((a) => {
+            const cust = contractMap.get(a.contractId)?.customerName;
+            return {
+              value: a.id,
+              label: `${a.number}${cust ? ` · ${cust}` : ""} · ${statusLabel("ADDENDUM", a.status)}`,
+            };
+          });
       }
       const { data } = await http.get<{
-        items: { contract: { id: string; number: string; title: string } }[];
-      }>("/v1/contracts", { params: { size: 100, q: queryText || undefined } });
-      return data.items.map((r) => ({
-        value: r.contract.id,
-        label: `${r.contract.number} · ${r.contract.title}`,
-      }));
+        items: {
+          contract: { id: string; number: string; title: string; customerId?: string };
+          customerName?: string | null;
+        }[];
+      }>("/v1/contracts", {
+        params: { size: 100, q: queryText || undefined, customerId: customerId || undefined },
+      });
+      return data.items.map((r) => {
+        const cust =
+          r.customerName ??
+          (r.contract.customerId ? customerNameById.get(r.contract.customerId) : undefined);
+        return {
+          value: r.contract.id,
+          label: `${r.contract.number}${cust ? ` · ${cust}` : ""} · ${r.contract.title}`,
+        };
+      });
     },
     enabled: canRead,
   });
   const detail = useQuery({
-    queryKey: ["contract", id],
+    queryKey: [isAddendum ? "addendum" : "contract", id],
     queryFn: () =>
       http
         .get<{ status: string; requiresESign: boolean; signingState: string }>(
-          `/v1/contracts/${id}`,
+          isAddendum ? `/v1/addenda/${id}` : `/v1/contracts/${id}`,
         )
         .then((r) => r.data),
     enabled: !!id && !isPayment && canRead,
     refetchInterval: 5000,
   });
   return (
-    <Space orientation="vertical" size={20} style={{ width: "100%" }}>
-      <div>
-        <Typography.Title level={2}>Ký điện tử</Typography.Title>
-        <Typography.Text type="secondary">
-          Theo dõi từ hồ sơ đã duyệt đến bản PDF đã ký. Bảng thanh toán được phát hành ở bước riêng.
-        </Typography.Text>
-      </div>
-      <Card>
+    <>
+      <PageHeader
+        title="Ký điện tử"
+        subtitle="Theo dõi từ hồ sơ đã duyệt đến bản PDF đã ký. Bảng thanh toán được phát hành ở bước riêng."
+      />
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+        <Card size="small">
         <Space orientation="vertical" style={{ width: "100%" }} size={12}>
-          <Select
-            aria-label="Loại hồ sơ ký"
-            style={{ width: 240 }}
-            value={documentType}
-            options={[
-              ...(hasPermission("Contract.Read") ? [{ value: "CONTRACT", label: "Hợp đồng" }] : []),
-              ...(hasPermission("PaymentSheet.Read")
-                ? [{ value: "PAYMENT_SHEET", label: "Bảng thanh toán" }]
-                : []),
-            ]}
-            onChange={(value) => {
-              setSearch("");
-              setParams({ documentType: value });
-            }}
-          />
+          <Space wrap size={12}>
+            <Select
+              aria-label="Loại hồ sơ ký"
+              style={{ width: 220 }}
+              value={documentType}
+              options={[
+                ...(hasPermission("Contract.Read")
+                  ? [
+                      { value: "CONTRACT", label: "Hợp đồng" },
+                      { value: "ADDENDUM", label: "Phụ lục hợp đồng" },
+                    ]
+                  : []),
+                ...(hasPermission("PaymentSheet.Read")
+                  ? [{ value: "PAYMENT_SHEET", label: "Bảng thanh toán" }]
+                  : []),
+              ]}
+              onChange={(value) => {
+                setSearch("");
+                setParams({ documentType: value });
+              }}
+            />
+            {canReadCustomers && (
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                aria-label="Lọc theo khách hàng"
+                placeholder="Tất cả khách hàng"
+                style={{ width: 440, maxWidth: "100%" }}
+                popupMatchSelectWidth={false}
+                loading={customersQuery.isLoading}
+                value={customerId}
+                options={(customersQuery.data ?? []).map((c) => ({
+                  value: c.id,
+                  label: `${c.code} · ${c.name}`,
+                }))}
+                onChange={(value) => {
+                  setCustomerId(value);
+                  setParams({ documentType });
+                }}
+              />
+            )}
+          </Space>
           <Select
             showSearch
             filterOption={false}
             onSearch={setSearch}
             aria-label="Hồ sơ cần theo dõi"
-            placeholder={isPayment ? "Tìm bảng thanh toán theo số" : "Chọn hợp đồng cần theo dõi"}
+            placeholder={
+              isPayment
+                ? "Tìm bảng thanh toán theo số"
+                : isAddendum
+                  ? "Tìm phụ lục hợp đồng theo số"
+                  : "Chọn hợp đồng cần theo dõi"
+            }
             style={{ width: "100%", maxWidth: 650 }}
             loading={documents.isLoading}
             value={id ?? undefined}
@@ -468,13 +580,23 @@ export function ESignPage() {
           {detail.isError && <Alert type="error" title={errorMessage(detail.error)} />}
           <SigningPanel
             key={id}
+            documentType={isAddendum ? "ADDENDUM" : "CONTRACT"}
             documentId={id}
+            canSend={
+              isDirector &&
+              !!detail.data?.requiresESign &&
+              detail.data?.status === "APPROVED" &&
+              detail.data?.signingState !== "SIGNED"
+            }
           />
         </>
       ) : (
-        <Empty description="Chọn hồ sơ để xem nội dung và các phiên ký" />
+        <Card size="small">
+          <Empty description="Chọn hồ sơ để xem nội dung và các phiên ký" />
+        </Card>
       )}
-    </Space>
+      </Space>
+    </>
   );
 }
 
@@ -508,7 +630,8 @@ type PaymentLine = {
 };
 
 export function PaymentSheetSigning({ id }: { id: string }) {
-  const { hasPermission } = useSession();
+  const { me, hasPermission } = useSession();
+  const isDirector = me.roles.includes("DIRECTOR");
   const { message } = App.useApp();
   const cache = useQueryClient();
   const [confirm, setConfirm] = useState<"reconcile" | "submit" | "publish">();
@@ -651,11 +774,7 @@ export function PaymentSheetSigning({ id }: { id: string }) {
       <SigningPanel
         documentType="PAYMENT_SHEET"
         documentId={id}
-        canSend={
-          hasPermission("PaymentSheet.SendESign") &&
-          sheet.status === "APPROVED" &&
-          sheet.requiresESign
-        }
+        canSend={isDirector && sheet.status === "APPROVED" && sheet.requiresESign}
       />
       <Modal
         open={!!confirm}
@@ -702,60 +821,63 @@ export function ESignAdminPage() {
   );
   return (
     <>
-      <Typography.Title level={2}>Phiên ký cần xử lý</Typography.Title>
-      <Alert
-        type="warning"
-        showIcon
-        title="Các phiên đã hết số lần gửi tự động"
-        description="Kiểm tra dịch vụ ký trước khi thử lại. Hồ sơ đã duyệt vẫn được giữ nguyên."
-        style={{ marginBottom: 20 }}
+      <PageHeader
+        title="Phiên ký cần xử lý"
+        subtitle="Các phiên đã hết số lần gửi tự động. Kiểm tra dịch vụ ký trước khi thử lại; hồ sơ đã duyệt vẫn được giữ nguyên."
+        extra={
+          <Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>
+            Làm mới
+          </Button>
+        }
       />
-      {query.isError ? (
-        <Alert type="error" title={errorMessage(query.error)} />
-      ) : (
-        <Table<Session>
-          rowKey="id"
-          loading={query.isLoading}
-          dataSource={query.data?.items}
-          scroll={{ x: 700 }}
-          pagination={false}
-          columns={[
-            { title: "Mã phiên", dataIndex: "id" },
-            {
-              title: "Loại hồ sơ",
-              dataIndex: "documentType",
-              render: (value: string) => documentTypeLabel(value),
-            },
-            { title: "Lỗi gần nhất", dataIndex: "lastError" },
-            { title: "Lần gửi", dataIndex: "attempt" },
-            {
-              title: "Thao tác",
-              render: (_, row) => (
-                <Button
-                  loading={retry.isPending}
-                  disabled={retry.isPending}
-                  onClick={() => {
-                    retry.resetKey();
-                    retry.mutate(row.id);
-                  }}
-                >
-                  Thử gửi lại
-                </Button>
-              ),
-            },
-          ]}
-        />
-      )}
-      <Space style={{ marginTop: 16 }}>
-        <Button disabled={page === 1} onClick={() => setPage(page - 1)}>
-          Trang trước
-        </Button>
-        <span>Trang {page}</span>
-        <Button disabled={!query.data?.hasMore} onClick={() => setPage(page + 1)}>
-          Trang sau
-        </Button>
-        <Button onClick={() => void query.refetch()}>Làm mới</Button>
-      </Space>
+      <Card size="small">
+        {query.isError ? (
+          <Alert type="error" title={errorMessage(query.error)} />
+        ) : (
+          <Table<Session>
+            rowKey="id"
+            size="middle"
+            loading={query.isLoading}
+            dataSource={query.data?.items}
+            scroll={{ x: 700 }}
+            pagination={false}
+            columns={[
+              { title: "Mã phiên", dataIndex: "id" },
+              {
+                title: "Loại hồ sơ",
+                dataIndex: "documentType",
+                render: (value: string) => documentTypeLabel(value),
+              },
+              { title: "Lỗi gần nhất", dataIndex: "lastError" },
+              { title: "Lần gửi", dataIndex: "attempt" },
+              {
+                title: "Thao tác",
+                render: (_, row) => (
+                  <Button
+                    loading={retry.isPending}
+                    disabled={retry.isPending}
+                    onClick={() => {
+                      retry.resetKey();
+                      retry.mutate(row.id);
+                    }}
+                  >
+                    Thử gửi lại
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
+        <Space style={{ marginTop: 16 }}>
+          <Button disabled={page === 1} onClick={() => setPage(page - 1)}>
+            Trang trước
+          </Button>
+          <span>Trang {page}</span>
+          <Button disabled={!query.data?.hasMore} onClick={() => setPage(page + 1)}>
+            Trang sau
+          </Button>
+        </Space>
+      </Card>
     </>
   );
 }

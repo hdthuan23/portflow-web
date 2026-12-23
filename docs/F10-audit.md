@@ -1,10 +1,23 @@
-# F10 – Audit log & Truy vết
+# F10 – Audit log & Truy vết (Nhật ký kiểm toán & Chuỗi băm SHA-256)
 
-> Owner: **BE3** · Sprint: S2 (audit nghiệp vụ) · S3 (audit kỹ thuật, hash-chain, timeline) · S6 (export) · Độ khó: ★★★☆☆ · MoSCoW: MUST
-> Liên kết: [00-MASTER-PLAN](00-MASTER-PLAN.md) §5.4 · Thiết kế gốc: QĐ-10, mục 3.8, NFR-04, FR-L01, FR-L02
+> **Cập nhật:** 24/12/2026 · **Nền code hiện tại:** `.NET 10` (`PortFlow.Audit`) + `React 19 / TypeScript` (`src/features/audit`) · **Schema DB:** `audit`
+> Liên kết: [F01](F01-identity-authz.md) · [F03](F03-workflow-engine.md) · [F06](F06-volume.md) · [F07](F07-billing.md) · [F08](f08-esign.md)
+
+> **Cập nhật triển khai thực tế (24/12/2026 — đồng bộ code .NET 10 & React 19):**
+> - **Phân cấp xem Audit chặt chẽ theo Vai trò & Phòng ban (`AuditController.cs` + `AuditSearchPage.tsx`):**
+>   - **Nhân viên nghiệp vụ (`SALES`, `OPERATIONS`, `ACCOUNTANT`):** Không có quyền truy cập trang tra cứu Audit chung.
+>   - **Trưởng phòng Kinh doanh (`SALES_MANAGER`):** Chỉ xem nhật ký trong phạm vi phòng Kinh doanh: `CUSTOMER`, `CONTRACT`, `ADDENDUM`, `PRICE_LIST`, `SERVICE_GROUP`, `SERVICE`, `WORKFLOW_INSTANCE`, `WORKFLOW_STEP`, `SIGNING_SESSION`.
+>   - **Pháp chế (`LEGAL`):** Chỉ xem nhật ký phạm vi pháp lý: `CUSTOMER`, `CONTRACT`, `ADDENDUM`, `WORKFLOW_INSTANCE`, `WORKFLOW_STEP`, `SIGNING_SESSION`.
+>   - **Trưởng phòng Khai thác (`OPERATIONS_LEAD`):** Chỉ xem nhật ký phạm vi Khai thác: `VOLUME_PERIOD`, `VOLUME_RECORD`, `VOLUME_IMPORT`, `CONTRACT` (đã cấp `Audit.Read` qua `V2026_12_16_0930__grant_operations_audit_read.sql`).
+>   - **Kế toán trưởng (`CHIEF_ACCOUNTANT`):** Chỉ xem nhật ký phạm vi Kế toán: `PAYMENT_SHEET`, `BILLING_HOLD`, `VOLUME_PERIOD`, `WORKFLOW_INSTANCE`, `WORKFLOW_STEP`, `SIGNING_SESSION` (đã cấp `Audit.Read` qua `V2026_12_14_1100__grant_billing_audit_read.sql`).
+>   - **Ban Giám đốc (`DIRECTOR`):** Xem toàn bộ nhật ký nghiệp vụ toàn công ty, **tự động loại trừ** nhóm log kỹ thuật IT (`AdminOnlyEntityTypes`: `USER`, `HTTP_REQUEST`, `AuditExport`, `AUDIT_QUERY`).
+>   - **Quản trị (`ADMIN`):** Xem toàn bộ nhật ký hệ thống + vận hành tính năng **Kiểm tra toàn vẹn chuỗi băm SHA-256** (`Verify Hash Chain`).
+> - **Đồng bộ bộ lọc Frontend & Việt hóa 100% (`auditLabels.ts`, `AuditSearchPage.tsx`):** Dropdown `Loại hồ sơ` và `Hành động` tự động lọc theo đúng phạm vi vai trò đang đăng nhập; toàn bộ nhãn hành động, loại đối tượng và trạng thái được Việt hóa hoàn toàn.
+> - **Chống trùng sự kiện & Bất biến:** Bổ sung index chống trùng sự kiện (`V2026_12_14_0900__audit_event_dedup_index.sql`); bảng `audit.audit_entry` append-only bất biến, mọi chỉnh sửa trực tiếp trong DB đều bị công cụ Verify phát hiện chính xác ID bị phá vỡ chuỗi băm SHA-256.
+> - *(Các mục chi tiết bên dưới giữ lại làm đặc tả kiến trúc & thiết kế gốc; lưu ý tên package Java trong tài liệu gốc tương ứng với `PortFlow.Audit` trên .NET 10.)*
 
 <!-- GLOSSARY:BEGIN -->
-> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở. Giải thích đầy đủ: [02-THUAT-NGU.md](02-THUAT-NGU.md).
+> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở.
 
 <details>
 <summary>Các mã dùng trong file này (6)</summary>

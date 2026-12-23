@@ -12,9 +12,9 @@ import { useAuditSearch } from "../hooks/useAudit";
 import { AuditEntryDetails, VerifyDrawer } from "./AuditTimelinePage";
 import {
   auditActionLabel,
-  auditActionOptions,
+  auditActionOptionsForUser,
   auditEntityTypeLabel,
-  auditEntityTypeOptions,
+  auditEntityTypeOptionsForUser,
   auditKindColor,
   auditKindLabel,
 } from "../lib/auditLabels";
@@ -31,8 +31,18 @@ interface SearchForm {
 export function AuditSearchPage() {
   const session = useSession();
   const canVerify = session.hasPermission("System.Admin");
+  const entityTypeOptions = auditEntityTypeOptionsForUser(
+    session.me.roles,
+    session.me.permissions,
+  );
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [form] = Form.useForm<SearchForm>();
+  const selectedEntityType = Form.useWatch("entityType", form);
+  const actionOptions = auditActionOptionsForUser(
+    session.me.roles,
+    session.me.permissions,
+    selectedEntityType,
+  );
   const [params, setParams] = useState<AuditSearchParams>({});
   const [selected, setSelected] = useState<AuditEntry>();
   const [exportError, setExportError] = useState<string>();
@@ -86,14 +96,31 @@ export function AuditSearchPage() {
           }}
         >
           <Form.Item name="entityType" label="Loại hồ sơ">
-            <Select allowClear showSearch optionFilterProp="label" options={auditEntityTypeOptions} placeholder="Chọn loại hồ sơ" style={{ width: 240 }} />
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              options={entityTypeOptions}
+              placeholder="Chọn loại hồ sơ"
+              style={{ width: 280 }}
+              popupMatchSelectWidth={false}
+              onChange={() => form.setFieldValue("action", undefined)}
+            />
           </Form.Item>
           <Form.Item name="entityId" label="Mã hồ sơ (ID)"><Input placeholder="UUID" /></Form.Item>
           <Form.Item name="actorId" label="Mã người dùng"><Input placeholder="UUID" /></Form.Item>
           <Form.Item name="action" label="Hành động">
-            <Select allowClear showSearch optionFilterProp="label" options={auditActionOptions} placeholder="Chọn hành động" style={{ width: 260 }} />
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              options={actionOptions}
+              placeholder="Chọn hành động"
+              style={{ width: 280 }}
+              popupMatchSelectWidth={false}
+            />
           </Form.Item>
-          <Form.Item name="correlationId" label="Mã truy vết"><Input placeholder="Correlation ID" /></Form.Item>
+          <Form.Item name="correlationId" label="Mã truy vết"><Input placeholder="Nhập mã truy vết" /></Form.Item>
           <Form.Item name="dates" label="Khoảng thời gian" rules={[{ required: false }]}>
             <DatePicker.RangePicker />
           </Form.Item>

@@ -1,17 +1,17 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   App,
   Button,
   Card,
   Dropdown,
+  Flex,
   Skeleton,
-  Space,
   Tabs,
   Tag,
   type MenuProps,
 } from "antd";
-import { HistoryOutlined, MoreOutlined } from "@ant-design/icons";
+import { HistoryOutlined, MoreOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
 
 import {
@@ -20,17 +20,20 @@ import {
   useWorkflowOfDocument,
   WorkflowProgressCard,
 } from "@/features/workflow";
-import { usePermission } from "@/features/auth";
-import { SigningPanel } from "@/features/esign";
+import { usePermission, useSession } from "@/features/auth";
+import { OtpSigningModal, SIGNING_OTP_HEADER, SigningStatusSideCard } from "@/features/esign";
 import { ReasonModal } from "@/shared/components/feedback/ReasonModal";
 import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
 import { DocumentLayout } from "@/shared/components/document/DocumentLayout";
 import { SigningTag, StatusTag } from "@/shared/components/status/StatusTag";
+import { idempotencyHeader, useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
 import { daysFromToday, formatDate, formatDateTime } from "@/shared/lib/format";
+import { http } from "@/shared/lib/http";
 import { errorMessage } from "@/shared/lib/problem";
 
 import { fetchAddendumPdf, type AddendumResponse } from "../api/addenda";
 import type { AttachmentRef, ContractResponse } from "../api/contracts";
+import { fetchSignedOrDocumentPdf } from "../api/pdf";
 import { AddendumChangesView } from "../components/AddendumChangesView";
 import { AttachmentsPanel } from "../components/AttachmentsPanel";
 import { AddendumDrawer } from "../components/AddendumDrawer";
@@ -86,12 +89,19 @@ function AddendumDetail({
   contract: ContractResponse;
 }) {
   const { message, modal } = App.useApp();
+  const { me } = useSession();
+  const isDirector = me.roles.includes("DIRECTOR");
   const actions = addendumActions(addendum);
   const auditRead = usePermission("Audit.Read");
   const auditReadAll = usePermission("Audit.ReadAll");
-  const canSubmitAddendum = usePermission("Addendum.Submit");
   const services = useServices();
-  const loadAddendumPdf = useCallback(() => fetchAddendumPdf(addendum.id), [addendum.id]);
+  const loadAddendumPdf = useCallback(
+    () =>
+      fetchSignedOrDocumentPdf("ADDENDUM", addendum.id, addendum.signingState, () =>
+        fetchAddendumPdf(addendum.id),
+      ),
+    [addendum.id, addendum.signingState],
+  );
   const workflow = useWorkflowOfDocument("ADDENDUM", addendum.id);
   const submit = useSubmitAddendum();
   const cancel = useCancelAddendum();
@@ -100,6 +110,34 @@ function AddendumDetail({
   const [uploading, setUploading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [signOtpOpen, setSignOtpOpen] = useState(false);
+  const sendESign = useIdempotentMutation(
+    (otpChallengeId: string, key) =>
+      http.post(`/v1/addenda/${addendum.id}/send-esign`, null, {
+        headers: {
+          ...idempotencyHeader(key).headers,
+          [SIGNING_OTP_HEADER]: otpChallengeId,
+        },
+      }),
+    {
+      onSuccess: () => {
+        setSignOtpOpen(false);
+        message.success("Đã xác thực OTP và gửi ký điện tử phụ lục. Dấu mộc sẽ hoàn tất trong giây lát.");
+        invalidate(addendum.id, contract.id);
+      },
+      onError: (error) => message.error(errorMessage(error)),
+    },
+  );
+  useEffect(() => {
+    if (addendum.signingState !== "IN_PROGRESS") return;
+    const timer = window.setInterval(() => invalidate(addendum.id, contract.id), 3000);
+    return () => window.clearInterval(timer);
+  }, [addendum.id, addendum.signingState, contract.id, invalidate]);
+  const canDirectorSign =
+    isDirector &&
+    addendum.status === "APPROVED" &&
+    !!addendum.requiresESign &&
+    (addendum.signingState === "PENDING" || addendum.signingState === "FAILED");
   const meta = ADDENDUM_TYPES[addendum.type];
   const history = workflow.data?.history ?? [];
   const lastDecision = [...history]
@@ -129,6 +167,18 @@ function AddendumDetail({
       },
     });
 
+  const appliedToastRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (addendum.status !== "APPLIED") return;
+    const key = `${addendum.id}:${addendum.appliedAt ?? ""}`;
+    if (appliedToastRef.current === key) return;
+    appliedToastRef.current = key;
+    message.success({
+      content: `Phụ lục đã áp dụng lúc ${formatDateTime(addendum.appliedAt)}.`,
+      duration: 1.5,
+    });
+  }, [addendum.appliedAt, addendum.id, addendum.status, message]);
+
   const banner = (() => {
     switch (addendum.status) {
       case "APPROVED": {
@@ -146,25 +196,7 @@ function AddendumDetail({
         );
       }
       case "APPLIED":
-        return (
-          <Alert
-            type="success"
-            showIcon
-            title={`Đã áp dụng lúc ${formatDateTime(addendum.appliedAt)}.`}
-            action={
-              <Space direction="vertical" size={4}>
-                <Link to={`/contracts/${contract.id}?tab=terms&at=${addendum.effectiveFrom}`}>
-                  Xem điều khoản tại ngày
-                </Link>
-                {addendum.type === "PRICE_CHANGE" && (
-                  <Link to={`/pricing?scope=CONTRACT&scopeId=${contract.id}`}>
-                    Xem bảng giá hợp đồng
-                  </Link>
-                )}
-              </Space>
-            }
-          />
-        );
+        return null;
       case "REVISION_REQUESTED":
         return (
           <Alert
@@ -221,6 +253,19 @@ function AddendumDetail({
         subtitle={`Hiệu lực từ ${formatDate(addendum.effectiveFrom)} · lần gửi ${addendum.revision}`}
         actions={
           <>
+            {canDirectorSign && (
+              <Button
+                type="primary"
+                icon={<SafetyCertificateOutlined />}
+                loading={sendESign.isPending}
+                onClick={() => {
+                  if (sendESign.isSuccess) sendESign.resetKey();
+                  setSignOtpOpen(true);
+                }}
+              >
+                Ký điện tử
+              </Button>
+            )}
             {actions.includes("SUBMIT") && (
               <Button
                 type="primary"
@@ -232,7 +277,12 @@ function AddendumDetail({
               </Button>
             )}
             {actions.includes("UPDATE") && <Button onClick={() => setEditOpen(true)}>Sửa</Button>}
-            <PdfPreviewButton load={() => fetchAddendumPdf(addendum.id)} />
+            {addendum.status === "APPLIED" && (
+              <Link to={`/contracts/${contract.id}?tab=terms&at=${addendum.effectiveFrom}`}>
+                <Button>Xem điều khoản tại ngày</Button>
+              </Link>
+            )}
+            <PdfPreviewButton load={loadAddendumPdf} />
             {(auditRead || auditReadAll) && (
               <Link to={`/audit/ADDENDUM/${addendum.id}`}>
                 <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
@@ -258,6 +308,21 @@ function AddendumDetail({
             <Tabs
               items={[
                 {
+                  key: "document",
+                  label: "Xem PDF & Ghi chú",
+                  children: (
+                    <InlinePdfReviewPanel
+                      documentType="ADDENDUM"
+                      documentId={addendum.id}
+                      documentNumber={addendum.number}
+                      loadPdf={loadAddendumPdf}
+                      requiresESign={addendum.requiresESign}
+                      versionKey={addendum.signingState}
+                      allowCommenting={addendum.status !== "CANCELLED"}
+                    />
+                  ),
+                },
+                {
                   key: "changes",
                   label: "Nội dung",
                   children: (
@@ -267,19 +332,6 @@ function AddendumDetail({
                       catalog={services.data}
                       applied={addendum.status === "APPLIED"}
                       historical
-                    />
-                  ),
-                },
-                {
-                  key: "document",
-                  label: "Xem PDF & Ghi chú",
-                  children: (
-                    <InlinePdfReviewPanel
-                      documentType="ADDENDUM"
-                      documentId={addendum.id}
-                      documentNumber={addendum.number}
-                      loadPdf={loadAddendumPdf}
-                      allowCommenting={addendum.status !== "CANCELLED"}
                     />
                   ),
                 },
@@ -324,7 +376,7 @@ function AddendumDetail({
           </Card>
         }
         side={
-          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          <Flex vertical gap={16}>
             <WorkflowProgressCard
               documentType="ADDENDUM"
               documentId={addendum.id}
@@ -334,18 +386,15 @@ function AddendumDetail({
                 contractKeys.addenda(contract.id),
               ]}
             />
-            {addendum.requiresESign && ["APPROVED", "APPLIED"].includes(addendum.status) && (
-              <SigningPanel
+            {addendum.requiresESign && (
+              <SigningStatusSideCard
                 documentType="ADDENDUM"
                 documentId={addendum.id}
-                canSend={
-                  addendum.status === "APPROVED" &&
-                  addendum.signingState !== "SIGNED" &&
-                  canSubmitAddendum
-                }
+                workflowStatus={addendum.status === "APPLIED" ? "APPROVED" : addendum.status}
+                alwaysShow
               />
             )}
-          </Space>
+          </Flex>
         }
       />
       {editOpen && (
@@ -375,6 +424,19 @@ function AddendumDetail({
           } finally {
             invalidate(addendum.id, contract.id);
           }
+        }}
+      />
+      <OtpSigningModal
+        open={signOtpOpen}
+        documentType="ADDENDUM"
+        documentId={addendum.id}
+        documentNumber={addendum.number}
+        title="Ban Giám đốc xác thực OTP để ký điện tử Phụ lục"
+        description="Xác thực bằng mã OTP 6 số gửi về số điện thoại của Ban Giám đốc để ký điện tử và đóng dấu mộc lên Phụ lục."
+        confirmLabel="Xác nhận OTP & Ký phụ lục"
+        onCancel={() => setSignOtpOpen(false)}
+        onVerified={async (challengeId) => {
+          await sendESign.mutateAsync(challengeId);
         }}
       />
     </>

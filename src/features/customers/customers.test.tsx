@@ -175,7 +175,7 @@ describe("CustomerFormDrawer (tạo)", () => {
     await user.type(within(drawer).getByLabelText("Tên khách hàng"), "Cty trùng");
     await user.type(within(drawer).getByLabelText("Mã số thuế"), "0309876543");
     await user.click(screen.getByRole("button", { name: "Lưu khách hàng" }));
-    expect(await within(drawer).findByText("Tax code already exists.")).toBeInTheDocument();
+    expect(await within(drawer).findByText("Mã số thuế đã tồn tại trong hệ thống.")).toBeInTheDocument();
   });
 });
 

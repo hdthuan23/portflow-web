@@ -1,9 +1,23 @@
 # F06 – Sản lượng & khóa kỳ (Volume)
 
-> Thuộc bộ tài liệu [00-MASTER-PLAN.md](00-MASTER-PLAN.md) · Module: `com.portflow.volume` · Schema: `volume`
+> **Cập nhật:** 24/12/2026 · **Nền code hiện tại:** `.NET 10` (`PortFlow.Volume`, `PortFlow.Volume.Api`) + `React 19 / TypeScript` (`src/features/volume`) · **Schema DB:** `volume`
+> Tham chiếu: [F01](F01-identity-authz.md) · [F04](F04-contract-addendum.md) · [F05](F05-catalog-pricing.md) · [F07](F07-billing.md) · [F08](f08-esign.md) · [F10](F10-audit.md)
+
+> **Cập nhật triển khai thực tế (24/12/2026 — đồng bộ code .NET 10 & React 19):**
+> - **Ghi nhận sản lượng 2 bước có liên kết (`V2026_12_20_0900__volume_two_step_records.sql`, `V2026_12_20_1000__backfill_volume_two_step_records.sql`, `V2026_12_22_1000__volume_reference_unique_by_kind.sql`):**
+>   - **Bước 1 (`REQUEST` – Yêu cầu KH, mã cặp `#YC-xx`):** Ghi nhận kế hoạch khách hàng đặt trước (chưa tính tiền).
+>   - **Bước 2 (`ACTUAL` – Thực tế cảng thực hiện):** Gắn `parentRecordId` vào dòng Yêu cầu tương ứng (làm căn cứ tính tiền).
+>   - **Dòng `Độc lập` (`ACTUAL` không `parentRecordId`):** Dùng cho dữ liệu thực tế nạp hàng loạt qua Import CSV hoặc phát sinh trực tiếp ngoài bãi; vẫn bắt buộc về trạng thái `Chờ đối soát` (`PENDING_RECONCILE`) trước khi khóa kỳ.
+> - **Bảng Đối chiếu & Cảnh báo chênh lệch (`VolumePeriodPage.tsx`):** Tự động so sánh `Lần ghi 1 (KH yêu cầu)` ↔ `Lần ghi 2 (Thực tế cảng)`, tô đỏ và đếm số cặp chênh lệch, hỗ trợ bộ lọc **`Chỉ hiện dòng bị lệch`**, hiển thị người ký xác nhận đối soát và ghi chú.
+> - **Phân quyền 2 cấp Khai thác & Khóa ký xác nhận OTP (`V2026_12_13_0900`, `V2026_12_22_0900`):**
+>   - `OPERATIONS` (`ops01`): Xem Hợp đồng khai thác (**ẩn giá trị tiền hợp đồng**, sắp xếp hợp đồng mới nhất lên đầu), mở kỳ, nhập tay & import CSV. Không được khóa/mở lại kỳ.
+>   - `OPERATIONS_LEAD` (`opslead`): Đối soát sản lượng, bấm **`Khóa & Ký xác nhận`** (1 bước tích hợp xác thực SMS OTP → tăng `lockSeq`, lưu `signatureHash` SHA-256 và in **Biên bản PDF 2 cột với khung OTP tích xanh nội bộ — KHÔNG mộc đỏ**). Không cho khóa khi còn bất kỳ dòng nào `PENDING_RECONCILE`.
+>   - **Mở lại kỳ có kiểm soát:** Bắt buộc nhập lý do `≥ 10` ký tự, bị chặn nếu Billing đang giữ kỳ (`volume.billing_hold`), tự động **xóa chữ ký cũ (`period.ClearSignature()`)** và cho phép sửa (dòng bị sửa tự quay lại `PENDING_RECONCILE` bắt buộc đối soát & khóa ký lại lần mới).
+> - **Import CSV (`FR-V03`, `V2026_12_14_1000`):** Kiểm tra nghiêm ngặt định dạng số thập phân (chặn dấu phẩy `2,5`), mã dịch vụ theo hợp đồng, đơn vị tính (`UOM` theo F05); cho phép hủy đợt nhập lỗi (`Hủy đợt nhập`) và nạp lại sạch sẽ.
+> - *(Các mục chi tiết bên dưới giữ lại làm đặc tả nghiệp vụ & schema nền; lưu ý tên package Java `com.portflow.volume` trong tài liệu gốc tương ứng với `PortFlow.Volume` trên .NET 10.)*
 
 <!-- GLOSSARY:BEGIN -->
-> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở. Giải thích đầy đủ: [02-THUAT-NGU.md](02-THUAT-NGU.md).
+> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở.
 
 <details>
 <summary>Các mã dùng trong file này (12)</summary>

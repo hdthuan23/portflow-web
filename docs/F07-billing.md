@@ -1,6 +1,6 @@
 # F07 — Bảng thanh toán (Billing)
 
-> **Cập nhật:** 30/11/2026 · **Nền code:** nhánh local `billing-test-integration`, đồng bộ trên TEST BE/FE.
+> **Cập nhật:** 24/12/2026 · **Nền code:** `.NET 10` (`PortFlow.Billing`) + `React 19 / TypeScript` (`src/features/billing`), đồng bộ đầy đủ với F01–F11.
 > **Công nghệ:** ASP.NET Core/C#, PostgreSQL, React/TypeScript.
 > Tài liệu mô tả nghiệp vụ, DB và luồng xử lý theo code hiện tại; phân biệt yêu cầu đề bài, quyết định thiết kế và giới hạn triển khai.
 
@@ -95,7 +95,7 @@ Header/dịch vụ hợp đồng và tên khách hàng hiện còn đọc SQL tr
 3. Sai SL sửa ở F06 rồi xác nhận/khóa lại; sai giá/điều khoản xử lý F05/F04 theo quy trình tương ứng.
 4. Mở **Tính lại bảng thanh toán** để xem kết quả tính thử và **Tổng dự kiến**. Mở hộp thoại chưa thay đổi bảng.
 5. Khi xác nhận, backend đọc lại nguồn, capture giá mới, thay dòng/tổng, cập nhật lockSeq; lưu trước/sau và usage ID mới trong audit.
-6. Bảng về CALCULATED, bỏ xác nhận đối soát. Phải đối soát lại; yêu cầu sai lệch chưa kết thúc bằng tính lại sẽ chặn đối soát.
+6. Bảng về CALCULATED, bỏ xác nhận đối soát. Phải đối soát lại; yêu cầu sai lệch chưa kết thúc bằng tính lại sẽ chặn đối soát cả ở **backend (`PAY_INVALID_STATE`)** lẫn **giao diện** (nút `Xác nhận đối soát` bị khóa `disabled` kèm tooltip giải thích cho tới khi `Tính lại bảng thanh toán` hoàn tất).
 
 Chỉ ORIGINAL ở CALCULATED/RECONCILED/REVISION được thực hiện. expectedVersion chống ghi đè. Preview không khóa giữ giá: kết quả ghi nhận dựa trên nguồn tại thời điểm xác nhận.
 
@@ -709,25 +709,25 @@ F03/F05/F06/F08 có thể trả mã riêng, ví dụ VOL_PERIOD_NOT_LOCKED, SIG_
 
 | Màn                | Chức năng                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------- |
-| /billing           | Danh sách/kỳ/trạng thái/tổng; bấm số bảng mở chi tiết                                       |
+| /billing           | Danh sách/kỳ/trạng thái/tổng bọc trong `<Card size="small">`, căn phải cột tiền `.pf-money`; bấm số bảng mở chi tiết |
 | /billing/new       | Chọn hợp đồng/kỳ, xem SL và đoạn giá, lưu bảng                                              |
-| /billing/{id}      | Dòng/tổng, sai lệch/tính lại, đối soát, trình, tiến độ F03, phiên F08, phát hành/điều chỉnh, link lịch sử thay đổi (`Audit.Read` / `Audit.ReadAll`) |
+| /billing/{id}      | `DocumentHeader` + bố cục 2 cột chuẩn (trái: chi tiết, dòng/tổng, sai lệch/tính lại, khóa nút đối soát khi đang có sai lệch, trình, phiên F08, phát hành/điều chỉnh; phải: `WorkflowProgressCard` dính theo cuộn), link lịch sử Audit |
 | /customers/{id}    | Tổng quan và tab Bảng thanh toán theo khách hàng (đọc qua `IPaymentSheetQuery` với quyền `PaymentSheet.Read`) |
-| Inbox / Review F03 | Assignee duyệt/trả sửa/từ chối (tự làm mới cache `["billing"]` sau thao tác)                |
-| Xử lý phiên ký F08 | Quản trị retry theo quyền; `SigningPanel` làm mới cache `["billing"]` sau gửi/hủy ký        |
+| Inbox / Review F03 | Bố cục 3 hàng đồng bộ: Bước 1 (`Kế toán trưởng`) **`Duyệt & Ký`** OTP tích xanh → Bước 2 (`Ban Giám đốc`) **`Duyệt & Ký`** OTP + mộc tròn đỏ; thẻ `SigningStatusSideCard` tự poll mỗi `2s` và tự invalidate `review-preview-billing` để tải ngay PDF đã ký khi `SIGNED` |
+| Xử lý phiên ký F08 | Quản trị retry theo quyền (`ESign.Admin` cấp cho `ADMIN`, `CHIEF_ACCOUNTANT`, `ACCOUNTANT`); tự làm mới cache `["billing"]` sau gửi/hủy ký |
 
 **Tổng hiện tại** là số đang lưu; **Tổng dự kiến** là preview, chỉ ghi khi xác nhận. Hai tổng bằng nhau khi nguồn không đổi. Ghi nhận sai lệch không tự gửi thông báo giao việc.
 
-### 10.2 PDF
+### 10.2 PDF & Phân cấp 2 tầng chữ ký
 
 | Loại             | Nguồn/ý nghĩa                                        |
 | ---------------- | ---------------------------------------------------- |
 | PDF dự thảo      | Bảng chưa duyệt, có nhãn dự thảo, phục vụ đối chiếu  |
-| PDF bảng tính    | Bản dựng từ Billing; sau duyệt không có nhãn dự thảo |
-| PDF gốc phiên ký | F08 lưu cố định khi bắt đầu phiên                    |
-| PDF đã ký        | F08 tải từ provider/simulator, kiểm hash và lưu      |
+| PDF bảng tính    | Bản dựng từ Billing (`BillingModule.cs` + `PdfDocuments.cs`, 3 cột: **Đại diện Khách hàng \| Phòng Kế toán \| Ban Giám đốc**). Sau khi Kế toán trưởng duyệt bước 1 bằng OTP, cột **Phòng Kế toán** tự động in **khung chữ ký tích xanh nội bộ** (không mộc đỏ) |
+| PDF gốc phiên ký | F08 lưu cố định khi bắt đầu phiên (đã có tích xanh Kế toán trưởng + tọa độ `SIG_POS` ở cột Ban Giám đốc) |
+| PDF đã ký        | F08 tải từ provider/simulator sau khi đóng **khung chữ ký Ban Giám đốc + Mộc tròn đỏ công ty**, kiểm SHA-256 và lưu MinIO |
 
-Renderer có khách hàng/hợp đồng/kỳ, bảng dịch vụ/đoạn ngày, SL thực/tính phí, giá, thuế, tổng và số trang. PDF bảng tính **không thay** PDF đã ký. Tải tệp ký qua SigningPanel/F08 kiểm quyền và URL có hạn.
+Renderer có khách hàng/hợp đồng/kỳ, bảng dịch vụ/đoạn ngày, SL thực/tính phí, giá, thuế, tổng và số trang (font Unicode đủ dấu tiếng Việt). PDF bảng tính **không thay** PDF đã ký. Tải/xem trực tiếp tệp ký qua `/api/v1/signing-sessions/{id}/files/signed/content` hoặc `SigningPanel`/`SigningStatusSideCard`.
 
 Dev dùng simulator theo phương án đề cho phép, không phải chữ ký số pháp lý. Thay bố cục renderer không ghi đè tệp gốc/đã ký của phiên cũ.
 

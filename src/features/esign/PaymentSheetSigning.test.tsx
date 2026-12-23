@@ -29,6 +29,7 @@ function setup(
     "PaymentSheet.Publish",
     "ESign.Read",
   ],
+  roles = ["DIRECTOR"],
 ) {
   api.get.mockImplementation((url: string) =>
     Promise.resolve({
@@ -39,7 +40,7 @@ function setup(
   );
   api.post.mockResolvedValue({ data: { sessionId: "session-1" } });
   return renderWithProviders(<PaymentSheetSigning id="sheet-1" />, {
-    me: meFixture({ permissions }),
+    me: meFixture({ permissions, roles }),
   });
 }
 beforeEach(() => vi.clearAllMocks());
@@ -70,7 +71,7 @@ it("gửi bảng đã duyệt đến đúng API Billing sau khi xác thực OTP 
     return Promise.resolve({ data: { sessionId: "session-1" } });
   });
 
-  await user.click(await screen.findByRole("button", { name: "Gửi ký" }));
+  await user.click(await screen.findByRole("button", { name: "Ký điện tử" }));
   await user.click(
     await screen.findByRole("button", { name: /Gửi mã OTP về số điện thoại của tôi/i }),
   );
@@ -106,11 +107,11 @@ it("chỉ hiện phát hành khi đã ký và gửi phiên bản đang xem", asy
       }),
     ),
   );
-  expect(screen.queryByRole("button", { name: "Gửi ký" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ký điện tử" })).not.toBeInTheDocument();
 });
 it("ẩn hành động ký và phát hành với tài khoản chỉ đọc", async () => {
-  setup("SIGNED", ["PaymentSheet.Read", "ESign.Read"]);
+  setup("SIGNED", ["PaymentSheet.Read", "ESign.Read"], ["ACCOUNTANT"]);
   await screen.findByText("PS-202611-00001");
   expect(screen.queryByRole("button", { name: "Phát hành" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Gửi ký" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ký điện tử" })).not.toBeInTheDocument();
 });

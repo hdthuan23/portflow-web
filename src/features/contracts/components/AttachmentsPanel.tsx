@@ -171,7 +171,7 @@ export function AttachmentsPanel({
           showIcon
           icon={<SafetyCertificateOutlined />}
           style={{ marginBottom: 12 }}
-          title="Hồ sơ đã phê duyệt: tệp chính thức được khóa cứng bảo vệ (SHA-256) và các bản nháp thừa cũ đã được tự động dọn sạch trên máy chủ."
+          title="Hồ sơ đã được phê duyệt chính thức và lưu bản chuẩn (các tệp nháp tạm trước đó đã được dọn gọn)."
         />
       )}
       {canUpload && !entityId && !queueLocally && (

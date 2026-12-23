@@ -1,9 +1,16 @@
 # F05 – Danh mục dịch vụ & Bảng giá (Service Catalog & Pricing)
 
-> Thuộc bộ tài liệu [00-MASTER-PLAN.md](00-MASTER-PLAN.md) · Module: `com.portflow.pricing` · Schema: `pricing`
+> **Cập nhật:** 24/12/2026 · **Nền code hiện tại:** `.NET 10` (`PortFlow.Pricing`, `PortFlow.Pricing.Api`) + `React 19 / TypeScript` (`src/features/catalog`, `src/features/pricing`) · **Schema DB:** `pricing`
+> Tham chiếu: [F02](f02-customer.md) · [F03](F03-workflow-engine.md) · [F04](F04-contract-addendum.md) · [F07](F07-billing.md)
+
+> **Cập nhật triển khai thực tế (24/12/2026 — đồng bộ code .NET 10 & React 19):**
+> - **Tích hợp đầy đủ Workflow động & Thông báo:** `PricingApproval` cung cấp `DocumentSummary` đầy đủ **tên khách hàng** cho cả bảng giá phạm vi `CUSTOMER` và `CONTRACT` để hiển thị trực quan trên màn Duyệt (`/review/PRICE_LIST/...`). Bảng giá v1 tự động bỏ qua bước `2. Ban Giám đốc`; chỉ khi tạo phiên bản mới giảm giá `> 10%` thì bước Ban Giám đốc mới tự kích hoạt.
+> - **Ràng buộc nghiệp vụ đã hoàn thiện:** Chặn chồng ngày hiệu lực (`PRC-03`) hiển thị cảnh báo trực quan ngay lúc soạn thảo và khóa nút gửi duyệt; khóa sửa/hủy bảng giá đã dùng tính tiền (`PRC-05`: `used_in_billing`, `billed_through`); kiểm tra giới hạn ngày trong thời hạn hợp đồng; hỗ trợ đổi tiền tệ ở bản nháp v1 và lọc `latestOnly` phía server.
+> - **Giao diện Danh mục & Bảng giá:** Toàn bộ nhãn và thông điệp tiếng Việt đồng nhất (`CatalogPage`, `PriceListPage`, `CreatePriceListPage`, `PriceListDetailPage`); khi chỉ còn 1 thao tác phụ (`Xem trước đơn giá`) nút hiển thị trực tiếp cạnh `Tạo phiên bản mới` thay vì ẩn trong menu `Thêm`; hỗ trợ xem **Lịch sử thay đổi (Audit)** dùng chung và tra cứu đơn giá ưu tiên 4 tầng (`Hợp đồng → Khách hàng → Nhóm DV → Toàn hệ thống`) theo từng ngày.
+> - *(Các mục chi tiết bên dưới giữ lại làm đặc tả nghiệp vụ & giải thuật gốc; lưu ý tên package Java `com.portflow.pricing` trong tài liệu gốc tương ứng với `PortFlow.Pricing` trên .NET 10.)*
 
 <!-- GLOSSARY:BEGIN -->
-> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở. Giải thích đầy đủ: [02-THUAT-NGU.md](02-THUAT-NGU.md).
+> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở.
 
 <details>
 <summary>Các mã dùng trong file này (23)</summary>

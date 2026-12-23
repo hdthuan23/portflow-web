@@ -137,7 +137,7 @@ export function CreatePriceListPage() {
     if (!scope || !effectiveType) return;
     const id = await findPriceListIdByCode(code, scope, scopeId, effectiveType);
     if (id) navigate(`/pricing/${id}?newVersion=1`);
-    else message.warning(`Could not open ${code} (it may belong to another department).`);
+    else message.warning(`Không mở được bảng giá ${code} (có thể thuộc phòng ban khác).`);
   };
 
   const save = async (andSubmit: boolean) => {
@@ -161,7 +161,7 @@ export function CreatePriceListPage() {
     }
     if (andSubmit && overlapping.length > 0) {
       message.error(
-        "Overlapping effective period – cannot submit. Change the dates or create a new version.",
+        "Khoảng thời gian hiệu lực bị trùng – không thể gửi duyệt. Vui lòng đổi ngày hoặc tạo phiên bản mới.",
       );
       return;
     }
@@ -179,14 +179,14 @@ export function CreatePriceListPage() {
         lines: toLineInputs(lines, services.data),
       });
       if (!andSubmit) {
-        message.success(`Draft saved: ${created.code}`);
+        message.success(`Đã lưu bản nháp: ${created.code}`);
         setDone({ id: created.id });
         return;
       }
       submit.resetKey();
       try {
         await submit.mutateAsync(created.id);
-        message.success(`Submitted for approval: ${created.code}`);
+        message.success(`Đã gửi duyệt bảng giá: ${created.code}`);
         setDone({ id: created.id });
       } catch (submitError) {
         setDone({ id: created.id, submitError: errorMessage(submitError) });
@@ -242,7 +242,7 @@ export function CreatePriceListPage() {
     <>
       <PageHeader
         title="Tạo bảng giá"
-        subtitle="Bảng giá mới ở trạng thái Nháp – gửi duyệt qua quy trình PRICE_LIST."
+        subtitle="Bảng giá mới ở trạng thái Nháp – gửi duyệt theo quy trình phê duyệt bảng giá."
       />
       {error !== null && <ProblemAlert error={error} style={{ marginBottom: 16 }} />}
       {problems.length > 0 && (
@@ -283,7 +283,7 @@ export function CreatePriceListPage() {
             <Form.Item
               name="customerId"
               label="Khách hàng"
-              rules={[{ required: true, message: "Select a customer" }]}
+              rules={[{ required: true, message: "Vui lòng chọn khách hàng" }]}
             >
               <CustomerSelect />
             </Form.Item>
@@ -292,7 +292,7 @@ export function CreatePriceListPage() {
             <Form.Item
               name="contractId"
               label="Hợp đồng"
-              rules={[{ required: true, message: "Select a contract" }]}
+              rules={[{ required: true, message: "Vui lòng chọn hợp đồng" }]}
               extra={
                 contract.data
                   ? `Hiệu lực bảng giá phải nằm trong hiệu lực hợp đồng ${formatDate(contract.data.effectiveFrom)} – ${formatDate(contract.data.effectiveTo)}.`
@@ -309,7 +309,7 @@ export function CreatePriceListPage() {
               rules={[{ required: true, message: "Chọn nhóm dịch vụ" }]}
             >
               <Select
-                placeholder="Select a group"
+                placeholder="Chọn nhóm dịch vụ"
                 loading={groups.isLoading}
                 options={(groups.data ?? []).map((group) => ({
                   value: group.code,
@@ -335,7 +335,7 @@ export function CreatePriceListPage() {
             <Form.Item
               name="name"
               label="Tên"
-              rules={[{ required: true, whitespace: true, message: "Enter a price list name" }]}
+              rules={[{ required: true, whitespace: true, message: "Vui lòng nhập tên bảng giá" }]}
               style={{ flex: 1, minWidth: 280 }}
             >
               <Input maxLength={255} placeholder="VD: Giá lưu bãi Biển Xanh 2027" />
@@ -354,7 +354,7 @@ export function CreatePriceListPage() {
             <Form.Item
               name="validFrom"
               label="Hiệu lực từ"
-              rules={[{ required: true, message: "Select a date" }]}
+              rules={[{ required: true, message: "Vui lòng chọn ngày hiệu lực" }]}
             >
               <DatePicker format="DD/MM/YYYY" disabledDate={disabledDate} />
             </Form.Item>
@@ -369,7 +369,7 @@ export function CreatePriceListPage() {
                     !getFieldValue("validFrom") ||
                     !value.isBefore(getFieldValue("validFrom"), "day")
                       ? Promise.resolve()
-                      : Promise.reject(new Error("End date must be after start date (PRC-02)")),
+                      : Promise.reject(new Error("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu")),
                 }),
               ]}
             >
@@ -391,7 +391,7 @@ export function CreatePriceListPage() {
                   </div>
                   <Space style={{ marginTop: 8 }} wrap>
                     <Button size="small" onClick={() => void openNewVersion(overlapping[0])}>
-                      Tạo version mới từ {overlapping[0]}
+                      Tạo phiên bản mới từ {overlapping[0]}
                     </Button>
                     <Button size="small" type="link" onClick={() => form.focusField("validFrom")}>
                       Đổi ngày hiệu lực
@@ -439,7 +439,7 @@ export function CreatePriceListPage() {
         <Flex justify="space-between" align="center" gap={12} wrap>
           <Typography.Text type="secondary">
             ⓘ Bảng giá sẽ qua: {steps.join(" → ")}
-            {scope !== "GLOBAL" && " (thêm Ban Giám đốc nếu là version mới giảm giá > 10%)"} – dự
+            {scope !== "GLOBAL" && " (thêm Ban Giám đốc nếu là phiên bản mới giảm giá > 10%)"} – dự
             kiến.
           </Typography.Text>
           <Space wrap>

@@ -5,23 +5,27 @@ import {
   Alert,
   Button,
   Card,
+  Col,
   Descriptions,
+  Flex,
   Form,
   Input,
   InputNumber,
   Modal,
+  Row,
   Select,
   Space,
   Spin,
   Table,
+  Tooltip,
 } from "antd";
-import { HistoryOutlined } from "@ant-design/icons";
+import { DownloadOutlined, EyeOutlined, HistoryOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSession } from "@/features/auth";
 import { WorkflowProgressCard } from "@/features/workflow";
 import { SigningPanel } from "@/features/esign";
 import { DateTimeText } from "@/shared/components/data/DateText";
-import { PageHeader } from "@/shared/components/page/PageHeader";
+import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
 import { ProblemAlert } from "@/shared/components/feedback/ProblemAlert";
 import { formatDate, formatNumber } from "@/shared/lib/format";
 import { errorMessage } from "@/shared/lib/problem";
@@ -41,11 +45,13 @@ const actionNames: Record<string, string> = {
 
 export function PaymentSheetDetailPage() {
   const { id } = useParams();
-  const { hasPermission } = useSession();
+  const { me, hasPermission } = useSession();
+  const isDirector = me.roles.includes("DIRECTOR");
   const { message } = App.useApp();
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [operation, setOperation] = useState<string>();
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const [form] = Form.useForm();
   const detail = useQuery({
@@ -103,46 +109,77 @@ export function PaymentSheetDetailPage() {
     });
     setOperation(action);
   };
-  const download = async () => {
+  const previewPdf = async () => {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    setPdfLoading(true);
     try {
-      const blob = await billingApi.pdf(sheet.id);
+      const blob = await billingApi.signedOrOriginalPdf(sheet);
+      const url = URL.createObjectURL(blob);
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      tab?.close();
+      message.error(errorMessage(error));
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+  const download = async () => {
+    setPdfLoading(true);
+    try {
+      const blob = await billingApi.signedOrOriginalPdf(sheet);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${sheet.number}.pdf`;
+      link.download = `${sheet.number}${sheet.signedFileId ? "_da_ky" : ""}.pdf`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       message.error(errorMessage(error));
+    } finally {
+      setPdfLoading(false);
     }
   };
+  const hasSideColumn = Boolean(sheet.workflowInstanceId);
+
   return (
     <>
-      <PageHeader
+      <DocumentHeader
+        backTo={{ path: "/billing", label: "Thanh toán" }}
         title={sheet.number}
-        subtitle={
+        tags={<StatusTag kind="PAYMENT_SHEET" status={sheet.status} />}
+        subtitle={[
           sheet.kind === "ADJUSTMENT"
             ? `Bảng điều chỉnh ${sheet.adjustmentEffect === "CREDIT" ? "giảm" : "tăng"}`
-            : "Bảng thanh toán"
-        }
-        extra={
+            : "Bảng thanh toán",
+          detail.data.customerName,
+          `${formatDate(sheet.periodFrom)} – ${formatDate(sheet.periodTo)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        actions={
           <Space>
             {(hasPermission("Audit.Read") || hasPermission("Audit.ReadAll")) && (
               <Link to={`/audit/PAYMENT_SHEET/${sheet.id}`}>
                 <Button icon={<HistoryOutlined />}>Lịch sử thay đổi</Button>
               </Link>
             )}
-            <Button onClick={() => void detail.refetch()}>Tải lại</Button>
-            <Link to="/billing">
-              <Button>Danh sách</Button>
-            </Link>
+            <Button icon={<ReloadOutlined />} onClick={() => void detail.refetch()}>
+              Tải lại
+            </Button>
           </Space>
         }
       />
-      <Card style={{ marginBottom: 16 }}>
-        <Descriptions
-          column={2}
-          items={[
+      <Row gutter={[16, 16]} align="top">
+        <Col xs={24} xl={hasSideColumn ? 16 : 24}>
+          <Flex vertical gap={16}>
+            <Card size="small" title="Thông tin bảng thanh toán">
+              <Descriptions
+                size="small"
+                column={{ xs: 1, sm: 2 }}
+                items={[
             {
               key: "contract",
               label: "Hợp đồng",
@@ -201,9 +238,9 @@ export function PaymentSheetDetailPage() {
             },
             {
               key: "reconciledBy",
-              label: "Người ký xác nhận đối soát",
+              label: "Xác nhận đối soát",
               children: detail.data.reconciledByName
-                ? `${detail.data.reconciledByName} (Đã xác nhận chịu trách nhiệm)`
+                ? `${detail.data.reconciledByName} (Đã xác nhận đối soát)`
                 : "Chưa xác nhận đối soát",
             },
             ...(parentId
@@ -266,12 +303,16 @@ export function PaymentSheetDetailPage() {
               render: (_, row) => `${formatNumber(row.billedQuantity)} ${row.uomSnapshot}`,
             },
             { title: "Đơn giá", render: (_, row) => formatNumber(row.unitPriceSnapshot) },
-            {
-              title: "Chỉnh tay",
-              render: (_, row) => (
-                <span title={row.manualReason ?? undefined}>{formatNumber(row.manualDelta)}</span>
-              ),
-            },
+            ...(lines.some((l) => l.manualDelta !== 0)
+              ? [
+                  {
+                    title: "Chỉnh tay",
+                    render: (_: unknown, row: (typeof lines)[number]) => (
+                      <span title={row.manualReason ?? undefined}>{formatNumber(row.manualDelta)}</span>
+                    ),
+                  },
+                ]
+              : []),
             { title: "Thành tiền", render: (_, row) => formatNumber(row.amount) },
             {
               title: "Thuế",
@@ -283,8 +324,11 @@ export function PaymentSheetDetailPage() {
           ]}
         />
         <Space wrap style={{ marginTop: 16 }}>
-          <Button onClick={() => void download()}>
-            Tải PDF {immutable ? "bảng tính" : "dự thảo"}
+          <Button icon={<EyeOutlined />} loading={pdfLoading} onClick={() => void previewPdf()}>
+            Xem PDF {sheet.signedFileId ? "đã ký" : immutable ? "bảng tính" : "dự thảo"}
+          </Button>
+          <Button icon={<DownloadOutlined />} loading={pdfLoading} onClick={() => void download()}>
+            Tải PDF {sheet.signedFileId ? "đã ký" : immutable ? "bảng tính" : "dự thảo"}
           </Button>
           {editable && sheet.kind === "ORIGINAL" && hasPermission("PaymentSheet.Create") && (
             <>
@@ -301,13 +345,21 @@ export function PaymentSheetDetailPage() {
             <Button onClick={() => open("adjustment-lines")}>Thêm dòng điều chỉnh</Button>
           )}
           {editable && sheet.status !== "RECONCILED" && hasPermission("PaymentSheet.Reconcile") && (
-            <Button
-              type={detail.data.pendingCorrection ? "default" : "primary"}
-              disabled={!lines.length}
-              onClick={() => open("reconcile")}
+            <Tooltip
+              title={
+                detail.data.pendingCorrection
+                  ? "Đang có ghi nhận sai lệch – cần tính lại bảng thanh toán trước khi xác nhận đối soát"
+                  : undefined
+              }
             >
-              Xác nhận đối soát
-            </Button>
+              <Button
+                type={detail.data.pendingCorrection ? "default" : "primary"}
+                disabled={!lines.length || !!detail.data.pendingCorrection}
+                onClick={() => open("reconcile")}
+              >
+                Xác nhận đối soát
+              </Button>
+            </Tooltip>
           )}
           {sheet.status === "RECONCILED" && hasPermission("PaymentSheet.Submit") && (
             <Button type="primary" onClick={() => open("submit")}>
@@ -326,22 +378,29 @@ export function PaymentSheetDetailPage() {
             )}
         </Space>
       </Card>
-      {sheet.workflowInstanceId && (
-        <WorkflowProgressCard
-          documentType="PAYMENT_SHEET"
-          documentId={sheet.id}
-          invalidate={[["billing"], ["payment-sheet"]]}
-        />
-      )}
-      {immutable && (
-        <div style={{ marginTop: 16 }}>
-          <SigningPanel
-            documentType="PAYMENT_SHEET"
-            documentId={sheet.id}
-            canSend={sheet.status === "APPROVED" && hasPermission("PaymentSheet.SendESign")}
-          />
-        </div>
-      )}
+            {immutable && (
+              <Card size="small" title="Ký điện tử">
+                <SigningPanel
+                  documentType="PAYMENT_SHEET"
+                  documentId={sheet.id}
+                  canSend={sheet.status === "APPROVED" && isDirector}
+                />
+              </Card>
+            )}
+          </Flex>
+        </Col>
+        {hasSideColumn && (
+          <Col xs={24} xl={8}>
+            <Flex vertical gap={16} className="pf-doc-side">
+              <WorkflowProgressCard
+                documentType="PAYMENT_SHEET"
+                documentId={sheet.id}
+                invalidate={[["billing"], ["payment-sheet"]]}
+              />
+            </Flex>
+          </Col>
+        )}
+      </Row>
       <Modal
         title={operation ? actionNames[operation] : ""}
         open={!!operation}

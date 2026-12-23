@@ -1,10 +1,10 @@
-// Allow internal Workflow review, contract, pricing, billing and ESign administration routes.
+// Allow internal Workflow review, contract, addendum, pricing, billing and ESign administration routes.
 // Unknown/missing links remain visible as text; never follow external URLs.
 export function notificationLink(link: string | null): string | null {
   if (!link) return null;
   if (link === "/admin/signing-sessions") return link;
   if (
-    /^\/(?:billing|contracts|pricing)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\s\S])/.test(
+    /^\/(?:addenda|billing|contracts|pricing)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\s\S])/.test(
       link,
     )
   ) {

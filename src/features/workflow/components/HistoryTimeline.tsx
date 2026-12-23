@@ -23,7 +23,7 @@ interface Props {
 
 export function HistoryTimeline({ entries, newestFirst = true, limit }: Props) {
   if (entries.length === 0) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No activity yet." />;
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hoạt động nào." />;
   }
   const sorted = [...entries].sort((a, b) =>
     newestFirst ? b.at.localeCompare(a.at) : a.at.localeCompare(b.at),

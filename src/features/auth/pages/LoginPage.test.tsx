@@ -40,13 +40,19 @@ describe("LoginPage", () => {
   });
 
   it.each([
-    ["logged-out", "You have been signed out."],
-    ["session-expired", "Your session has expired. Please sign in again."],
-    ["callback-error", /Sign-in failed/],
-    ["idp-unavailable", /Could not reach the sign-in server/],
+    ["session-expired", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."],
+    ["callback-error", /Đăng nhập không thành công/],
+    ["idp-unavailable", /Không kết nối được máy chủ đăng nhập/],
   ])("reason=%s hiện thông báo", async (reason, text) => {
     renderLogin(`/login?reason=${reason}`);
     expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(oidc.restoreSession).not.toHaveBeenCalled();
+  });
+
+  it("reason=logged-out không hiện thông báo đăng xuất và không gọi restoreSession", async () => {
+    renderLogin("/login?reason=logged-out");
+    await screen.findByRole("button", { name: /Đăng nhập/ });
+    expect(screen.queryByText(/đăng xuất thành công/i)).not.toBeInTheDocument();
     expect(oidc.restoreSession).not.toHaveBeenCalled();
   });
 
@@ -60,7 +66,7 @@ describe("LoginPage", () => {
     oidc.login.mockRejectedValueOnce(new Error("Failed to fetch"));
     renderLogin("/login");
     await userEvent.click(await screen.findByRole("button", { name: /Đăng nhập/ }));
-    expect(await screen.findByText(/Could not reach the sign-in server/)).toBeInTheDocument();
+    expect(await screen.findByText(/Không kết nối được máy chủ đăng nhập/)).toBeInTheDocument();
   });
 
   it("tài khoản demo (dev) điền sẵn username qua login_hint", async () => {

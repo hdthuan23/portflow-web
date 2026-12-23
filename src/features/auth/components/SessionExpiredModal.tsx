@@ -18,6 +18,8 @@ export function SessionExpiredModal() {
     login({ returnTo: location.pathname + location.search }).catch(() => setRedirecting(false));
   };
 
+  if (location.pathname.startsWith("/sms-inbox")) return null;
+
   return (
     <Modal
       open={open}

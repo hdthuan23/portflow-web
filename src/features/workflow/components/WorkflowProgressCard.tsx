@@ -1,5 +1,5 @@
 import { showSeparateReject } from "../lib/actionVisibility";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Alert, Button, Card, Empty, Flex, Skeleton, Space, Typography } from "antd";
 import {
   CheckCircleFilled,
@@ -31,6 +31,7 @@ interface Props {
 
   instance?: InstanceView | null;
   title?: string;
+  style?: CSSProperties;
 }
 
 function StepIcon({ step }: { step: StepView }) {
@@ -134,6 +135,7 @@ export function WorkflowProgressCard({
   onActed,
   instance: provided,
   title = "Tiến độ duyệt",
+  style,
 }: Props) {
   const query = useWorkflowOfDocument(documentType, documentId, provided === undefined);
   const instance = provided === undefined ? query.data : provided;
@@ -142,21 +144,21 @@ export function WorkflowProgressCard({
 
   if (provided === undefined && query.isLoading) {
     return (
-      <Card size="small" title={title}>
+      <Card size="small" title={title} style={style}>
         <Skeleton active paragraph={{ rows: 4 }} />
       </Card>
     );
   }
   if (provided === undefined && query.isError) {
     return (
-      <Card size="small" title={title}>
+      <Card size="small" title={title} style={style}>
         <Alert type="warning" showIcon title={errorMessage(query.error)} />
       </Card>
     );
   }
   if (!instance) {
     return (
-      <Card size="small" title={title}>
+      <Card size="small" title={title} style={style}>
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description="Hồ sơ chưa được gửi duyệt."
@@ -168,6 +170,7 @@ export function WorkflowProgressCard({
   return (
     <Card
       size="small"
+      style={style}
       title={
         <Space size={8}>
           {title}

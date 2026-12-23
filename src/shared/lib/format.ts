@@ -10,7 +10,8 @@ dayjs.extend(relativeTime);
 
 export const BUSINESS_ZONE = "Asia/Ho_Chi_Minh";
 
-const numberFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const moneyFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 });
 
 export function todayIso(): string {
   return dayjs().tz(BUSINESS_ZONE).format("YYYY-MM-DD");
@@ -29,7 +30,7 @@ export function formatMoney(
   currency?: string | null,
 ): string {
   if (amount === null || amount === undefined || amount === "") return "—";
-  return `${numberFormat.format(Number(amount))} ${currencySuffix(currency)}`;
+  return `${moneyFormat.format(Number(amount))} ${currencySuffix(currency)}`;
 }
 
 export function formatMoneyShort(
@@ -57,6 +58,10 @@ export function formatDate(value: string | null | undefined): string {
 
 export function formatDateTime(value: string | null | undefined): string {
   return value ? dayjs(value).tz(BUSINESS_ZONE).format("DD/MM/YYYY HH:mm") : "—";
+}
+
+export function formatDateTimeWithSeconds(value: string | null | undefined): string {
+  return value ? dayjs(value).tz(BUSINESS_ZONE).format("DD/MM/YYYY HH:mm:ss") : "—";
 }
 
 export function formatRelative(value: string | null | undefined): string {

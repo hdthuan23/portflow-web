@@ -65,7 +65,7 @@ export function DefinitionCard({
             menu={{
               items: [
                 ...(active
-                  ? [{ key: "clone", label: `Từ version đang áp dụng (v${active.version})` }]
+                  ? [{ key: "clone", label: `Từ phiên bản đang áp dụng (v${active.version})` }]
                   : []),
                 { key: "blank", label: "Trống (1 bước mẫu)" },
               ],

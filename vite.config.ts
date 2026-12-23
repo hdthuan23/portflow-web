@@ -13,6 +13,33 @@ export default defineConfig(({ mode }) => {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },
+    build: {
+      chunkSizeWarningLimit: 700,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: "vendor-react",
+                test: /node_modules[\\/](react|react-dom|react-router|@tanstack)/,
+              },
+              {
+                name: "vendor-antd-icons",
+                test: /node_modules[\\/]@ant-design[\\/]icons/,
+              },
+              {
+                name: "vendor-rc",
+                test: /node_modules[\\/](rc-|@rc-component)/,
+              },
+              {
+                name: "vendor-antd",
+                test: /node_modules[\\/](antd|@ant-design)/,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: true,
       port: 5173,

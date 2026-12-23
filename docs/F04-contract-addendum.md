@@ -1,10 +1,17 @@
 # F04 – Contract & Addendum (Hợp đồng & Phụ lục)
 
-> Owner: **BE4** (pair: BE2 cho tích hợp workflow) · Sprint: **S1** domain/CRUD · **S2** submit/duyệt/clone/attachment · **S3** addendum · **S4** effective-dated, version diff, renderer · Độ khó: ★★★☆☆ · MoSCoW: MUST (FR-K06: SHOULD)
-> Tham chiếu: [00-MASTER-PLAN](00-MASTER-PLAN.md) · thiết kế gốc §1.4, §1.6, §1.7, §3.1, §6.3, §6.4 · [F03](F03-workflow-engine.md) · [F11](F11-scheduler.md) · [F08](F08-esign.md)
+> **Cập nhật:** 24/12/2026 · **Nền code hiện tại:** `.NET 10` (`PortFlow.Contract`, `PortFlow.Contract.Api`) + `React 19 / TypeScript` (`src/features/contracts`) · **Schema DB:** `contract`
+> Tham chiếu: [F01](F01-identity-authz.md) · [F02](f02-customer.md) · [F03](F03-workflow-engine.md) · [F08](f08-esign.md) · [F11](F11-scheduler.md)
+
+> **Cập nhật triển khai thực tế (24/12/2026 — đồng bộ code .NET 10 & React 19):**
+> - **Ghi chú theo điều khoản trực tiếp trên PDF (`ContractReviewNoteController`):** Hỗ trợ `GET/POST /api/v1/contracts/{id}/review-notes`, `PATCH .../review-notes/{noteId}/resolve` (và tương ứng cho `addenda`) gắn với `InlinePdfReviewPanel.tsx` trên màn Duyệt (`/review/...`) và Chi tiết hợp đồng. Pháp chế (`LEGAL`) ghim góp ý trực tiếp theo vị trí điều khoản, gửi Yêu cầu sửa; NV Kinh doanh sửa hồ sơ (nút `Sửa hồ sơ` trên trang Duyệt nhảy thẳng tới `/contracts/:id/edit`), đánh dấu `Đã sửa` và trình lại vòng 2.
+> - **Hỗ trợ ký điện tử cho cả Hợp đồng & Phụ lục (§4.10):** `AddendumController.EffectiveRequiresESign` đọc cờ `requiresESign` chụp tại thời điểm trình; cả `CONTRACT` và `ADDENDUM` đều tích hợp `ISignableDocumentHandler` (`ContractSigningHandler`, `AddendumSigningHandler`). Endpoint `POST /api/v1/contracts/{id}/send-esign` (và phụ lục) kiểm soát quyền **`DIRECTOR`** và bắt buộc header `X-Signing-Otp-Challenge`.
+> - **PDF chuẩn văn thư & Mộc tròn đỏ (`PdfDocumentWriter.cs` + `PdfDocuments.cs`):** Sử dụng PDFsharp/MigraDoc kèm font Unicode đóng gói sẵn (đủ dấu tiếng Việt), bố cục trắng–đen 2 cột chuẩn văn thư; nhúng tọa độ `SIG_POS` để E-Sign Simulator đóng khung chữ ký Ban Giám đốc + mộc tròn đỏ công ty gọn gàng, không đè chữ.
+> - **Giao diện Review & Chi tiết:** Màn hình Duyệt sử dụng bố cục 3 hàng đồng chiều cao (`DocumentSummaryCard` + `WorkflowProgressCard` | `InlinePdfReviewPanel` + `SigningStatusSideCard` cố định | `HistoryTimeline` tràn ngang). Thông báo trạng thái `Đã duyệt`/`Đã áp dụng` hiển thị dạng toast nổi `1,5s`, và sau khi `SIGNED` khung PDF tự động tải bản đã ký.
+> - *(Các mục chi tiết bên dưới giữ lại làm đặc tả nghiệp vụ & mô hình dữ liệu gốc; lưu ý tên package Java `com.portflow.contract` trong tài liệu gốc tương ứng với `PortFlow.Contract` trên .NET 10.)*
 
 <!-- GLOSSARY:BEGIN -->
-> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở. Giải thích đầy đủ: [02-THUAT-NGU.md](02-THUAT-NGU.md).
+> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở.
 
 <details>
 <summary>Các mã dùng trong file này (26)</summary>

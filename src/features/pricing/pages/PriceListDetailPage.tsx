@@ -175,7 +175,7 @@ function LinesEditPanel({ detail, onDone }: { detail: PriceListDetail; onDone():
       { version: detail.version, lines: toLineInputs(lines, services.data) },
       {
         onSuccess: () => {
-          message.success("Price line saved");
+          message.success("Đã lưu các dòng giá");
           onDone();
         },
         onError: (saveError) => {
@@ -293,8 +293,8 @@ export function PriceListDetailPage() {
       onSuccess: () =>
         message.success(
           detail.revisionNumber > 0
-            ? "Price list resubmitted"
-            : "Price list submitted for approval",
+            ? "Đã gửi lại bảng giá để phê duyệt"
+            : "Đã gửi duyệt bảng giá",
         ),
       onError: (error) => {
         if (errorCodeOf(error) === "PRC_EMPTY_LINES") setTab("lines");
@@ -307,7 +307,7 @@ export function PriceListDetailPage() {
     revise.resetKey();
     revise.mutate(id, {
       onSuccess: () => {
-        message.success("Price list returned to Draft – edit and resubmit.");
+        message.success("Đã chuyển bảng giá về Nháp – hãy chỉnh sửa và gửi duyệt lại.");
         setEditingLines(true);
       },
       onError: (error) => message.error(errorMessage(error)),
@@ -318,14 +318,14 @@ export function PriceListDetailPage() {
     cancel.resetKey();
     modal.confirm({
       title: `Hủy ${detail.code}?`,
-      content: "A draft that was never submitted will be moved to Cancelled.",
+      content: "Bản nháp chưa từng gửi duyệt sẽ chuyển sang trạng thái Đã hủy.",
       okText: "Hủy bảng giá",
       okButtonProps: { danger: true },
       cancelText: "Đóng",
       onOk: () =>
         cancel
           .mutateAsync(id)
-          .then(() => message.success("Price list cancelled"))
+          .then(() => message.success("Đã hủy bảng giá"))
           .catch((error: unknown) => message.error(errorMessage(error))),
     });
   };
@@ -355,7 +355,7 @@ export function PriceListDetailPage() {
   if (actions.has("NEW_VERSION") && detail.status === "EFFECTIVE") {
     primary.push(
       <Button key="version" type="primary" onClick={() => setNewVersionOpen(true)}>
-        Tạo version mới
+        Tạo phiên bản mới
       </Button>,
     );
   }
@@ -363,7 +363,7 @@ export function PriceListDetailPage() {
     detail.status === "SUPERSEDED" || detail.status === "EXPIRED" || detail.status === "CANCELLED";
   const menu = [
     ...(actions.has("NEW_VERSION") && detail.status !== "EFFECTIVE"
-      ? [{ key: "version", label: "Tạo version mới", onClick: () => setNewVersionOpen(true) }]
+      ? [{ key: "version", label: "Tạo phiên bản mới", onClick: () => setNewVersionOpen(true) }]
       : []),
     ...(detail.scope === "CONTRACT" && detail.scopeId
       ? [
@@ -378,7 +378,7 @@ export function PriceListDetailPage() {
       ? [
           {
             key: "latest",
-            label: `Mở version mới nhất (v${latest.listVersion})`,
+            label: `Mở phiên bản mới nhất (v${latest.listVersion})`,
             onClick: () => navigate(`/pricing/${latest.id}`),
           },
         ]
@@ -402,13 +402,13 @@ export function PriceListDetailPage() {
         tags={
           <>
             {detail.revisionNumber > 0 && (
-              <Tooltip title="v = price version; rev = number of revisions before approval">
+              <Tooltip title="v = phiên bản bảng giá; rev = số lần sửa trước khi duyệt">
                 <Typography.Text type="secondary">rev {detail.revisionNumber}</Typography.Text>
               </Tooltip>
             )}
             <StatusTag kind="PRICE_LIST" status={detail.status} />
             {detail.usedInBilling && (
-              <Tooltip title="Used to generate a billing sheet – cannot be edited or cancelled (PRC-05)">
+              <Tooltip title="Đã dùng lập bảng thanh toán – không thể sửa hoặc hủy (PRC-05)">
                 <Tag icon={<LockOutlined />} color="orange">
                   Đã dùng tính tiền
                   {detail.billedThrough ? ` đến ${formatDate(detail.billedThrough)}` : ""}
@@ -438,11 +438,15 @@ export function PriceListDetailPage() {
                 <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
               </Link>
             )}
-            {menu.length > 0 && (
+            {menu.length === 1 ? (
+              <Button danger={"danger" in menu[0] && Boolean(menu[0].danger)} onClick={menu[0].onClick}>
+                {menu[0].label}
+              </Button>
+            ) : menu.length > 1 ? (
               <Dropdown menu={{ items: menu }} trigger={["click"]}>
                 <Button icon={<MoreOutlined />}>Thêm</Button>
               </Dropdown>
-            )}
+            ) : null}
           </>
         }
       />
@@ -494,7 +498,7 @@ export function PriceListDetailPage() {
           title={`Khi gửi, bảng giá dự kiến qua: ${expectedSteps.join(" → ")}`}
           description={
             decrease > 10
-              ? `Decrease of up to ${decrease}% vs v${previous.data?.listVersion} (> 10%), so Board of Directors approval is also required.`
+              ? `Giảm tối đa ${decrease}% so với v${previous.data?.listVersion} (> 10%), nên cần thêm Ban Giám đốc phê duyệt.`
               : undefined
           }
         />
@@ -504,7 +508,7 @@ export function PriceListDetailPage() {
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          title={`Approved; effective from ${formatDate(detail.validFrom)}.`}
+          title={`Đã duyệt; có hiệu lực từ ${formatDate(detail.validFrom)}.`}
         />
       )}
       {detail.status === "REJECTED" && (
@@ -513,7 +517,7 @@ export function PriceListDetailPage() {
           showIcon
           style={{ marginBottom: 12 }}
           title={`Bị từ chối${lastRejection?.comment ? `: “${lastRejection.comment}”` : ""}`}
-          description="Click “Sửa lại” to edit and resubmit (the price list is an internal document, not a new record – PRC-06)."
+          description="Bấm “Sửa lại” để chỉnh sửa và gửi duyệt lại (không cần tạo bảng giá mới)."
         />
       )}
       {detail.status === "EFFECTIVE" && detail.supersededById && (
@@ -523,7 +527,7 @@ export function PriceListDetailPage() {
           style={{ marginBottom: 12 }}
           title={
             <>
-              Sẽ được thay bằng <Link to={`/pricing/${detail.supersededById}`}>version mới</Link>
+              Sẽ được thay bằng <Link to={`/pricing/${detail.supersededById}`}>phiên bản mới</Link>
               {detail.validTo
                 ? ` từ ${formatDate(dayjs(detail.validTo).add(1, "day").format("YYYY-MM-DD"))}`
                 : ""}
@@ -583,7 +587,7 @@ export function PriceListDetailPage() {
                             setTab("compare");
                           }}
                         >
-                          So sánh 2 version đã chọn
+                          So sánh 2 phiên bản đã chọn
                         </Button>
                       )}
                     </>
@@ -621,7 +625,7 @@ export function PriceListDetailPage() {
             <Card size="small" title="Tiến độ duyệt">
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Approved via addendum – does not go through the price list workflow."
+                description="Đã duyệt qua phụ lục – không đi qua quy trình duyệt bảng giá riêng."
               />
             </Card>
           ) : (

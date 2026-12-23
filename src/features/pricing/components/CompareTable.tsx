@@ -49,7 +49,7 @@ export function CompareTable({ versions, left, right, onChange, currency }: Prop
         <Switch checked={hideUnchanged} onChange={setHideUnchanged} /> Ẩn dòng không đổi
       </Flex>
       {!left || !right || left === right ? (
-        <Typography.Text type="secondary">Chọn hai version khác nhau để so sánh.</Typography.Text>
+        <Typography.Text type="secondary">Chọn hai phiên bản khác nhau để so sánh.</Typography.Text>
       ) : comparison.isLoading ? (
         <Skeleton active />
       ) : comparison.isError ? (

@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   Alert,
   App,
-  AutoComplete,
   Button,
   Card,
   Col,
@@ -13,6 +12,7 @@ import {
   InputNumber,
   Input,
   Row,
+  Select,
   Space,
   Steps,
   Table,
@@ -20,7 +20,13 @@ import {
   Typography,
   type FormInstance,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import {
+  CalendarOutlined,
+  CreditCardOutlined,
+  DollarOutlined,
+  PlusCircleOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { useNavigate } from "react-router-dom";
 
@@ -44,7 +50,7 @@ import { effectiveDateError, extensionEndError } from "../lib/addendumDates";
 import { useServiceGroups, useServices } from "../hooks/useContracts";
 import { addendumEligibility } from "../lib/addendumEligibility";
 import { deltaPct, fromAddendum, toChanges, type AddendumDraft } from "../lib/addendumPayload";
-import { ADDENDUM_TYPES, PAYMENT_METHODS, SCOPE_LABELS } from "../lib/labels";
+import { ADDENDUM_TYPES, PAYMENT_METHODS, paymentMethodLabel, SCOPE_LABELS } from "../lib/labels";
 import { AddendumChangesView } from "./AddendumChangesView";
 import { ServicePickerModal } from "./ServicePickerModal";
 import { ServicesTable } from "./ServicesTable";
@@ -71,6 +77,13 @@ const TYPE_ORDER: AddendumType[] = [
   "PAYMENT_TERMS",
   "SERVICE_ADDITION",
 ];
+
+const TYPE_ICONS: Record<AddendumType, ReactNode> = {
+  PRICE_CHANGE: <DollarOutlined style={{ color: "#d48806" }} />,
+  EXTENSION: <CalendarOutlined style={{ color: "#1677ff" }} />,
+  PAYMENT_TERMS: <CreditCardOutlined style={{ color: "#722ed1" }} />,
+  SERVICE_ADDITION: <PlusCircleOutlined style={{ color: "#389e0d" }} />,
+};
 
 export function AddendumDrawer({ contract, open, onClose, initialType, addendum }: Props) {
   const daysToEnd = daysFromToday(contract.effectiveTo);
@@ -186,7 +199,10 @@ function TypeStep({
               }}
             >
               <Typography.Text strong>
-                {meta.icon} {meta.label}
+                <Space size={8}>
+                  {TYPE_ICONS[type]}
+                  <span>{meta.label}</span>
+                </Space>
               </Typography.Text>
               <Typography.Paragraph type="secondary" style={{ margin: "4px 0 0", fontSize: 13 }}>
                 {check.allowed ? meta.description : `ⓘ ${check.reason}`}
@@ -393,7 +409,11 @@ function ContentStep({
               <div>
                 {contract.currentTerms?.paymentDays ?? contract.paymentTerms.paymentDays} ngày
               </div>
-              <div>{contract.currentTerms?.paymentMethod ?? contract.paymentTerms.method}</div>
+              <div>
+                {paymentMethodLabel(
+                  contract.currentTerms?.paymentMethod ?? contract.paymentTerms.method,
+                )}
+              </div>
               <Typography.Text type="secondary">
                 {contract.currentTerms?.paymentNote ?? contract.paymentTerms.note ?? ""}
               </Typography.Text>
@@ -421,7 +441,11 @@ function ContentStep({
               label="Phương thức"
               rules={[{ required: true, whitespace: true, message: "Chọn phương thức thanh toán" }]}
             >
-              <AutoComplete options={PAYMENT_METHODS} aria-label="Phương thức" />
+              <Select
+                options={PAYMENT_METHODS}
+                placeholder="Chọn phương thức thanh toán"
+                aria-label="Phương thức"
+              />
             </Form.Item>
             <Form.Item name="paymentNote" label="Ghi chú">
               <Input />

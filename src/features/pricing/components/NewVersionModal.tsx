@@ -34,7 +34,7 @@ export function NewVersionModal({ base, onClose }: Props) {
   return (
     <Modal
       open
-      title={`Tạo version mới từ ${base.code} (v${base.listVersion})`}
+      title={`Tạo phiên bản mới từ ${base.code} (v${base.listVersion})`}
       okText={`Tạo bản nháp v${nextVersion}`}
       cancelText="Hủy"
       okButtonProps={{ loading: mutation.isPending, disabled: !!pending }}
@@ -47,7 +47,7 @@ export function NewVersionModal({ base, onClose }: Props) {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Đã có version mới đang soạn hoặc chờ duyệt."
+          title="Đã có phiên bản mới đang soạn hoặc chờ duyệt."
           description={
             pending ? (
               <Link to={`/pricing/${pending.id}`} onClick={onClose}>
@@ -66,7 +66,7 @@ export function NewVersionModal({ base, onClose }: Props) {
             { validFrom: values.validFrom.format("YYYY-MM-DD"), copyLines: values.copyLines },
             {
               onSuccess: (created) => {
-                message.success(`Draft created: ${created.code} (v${created.listVersion})`);
+                message.success(`Đã tạo bản nháp: ${created.code} (v${created.listVersion})`);
                 onClose();
                 navigate(`/pricing/${created.id}?editLines=1`);
               },
@@ -87,7 +87,7 @@ export function NewVersionModal({ base, onClose }: Props) {
         <Form.Item
           name="validFrom"
           label="Hiệu lực từ"
-          rules={[{ required: true, message: "Select an effective date" }]}
+          rules={[{ required: true, message: "Vui lòng chọn ngày hiệu lực" }]}
           extra={`Sớm nhất ${formatDate(min.format("YYYY-MM-DD"))}`}
         >
           <DatePicker
@@ -114,7 +114,7 @@ export function NewVersionModal({ base, onClose }: Props) {
         <Alert
           type="warning"
           showIcon
-          title={`Billed through ${formatDate(base.billedThrough)} – the effective date must be after this date.`}
+          title={`Đã lập thanh toán đến ${formatDate(base.billedThrough)} – ngày hiệu lực mới phải sau ngày này.`}
         />
       )}
     </Modal>

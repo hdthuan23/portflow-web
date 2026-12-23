@@ -1,22 +1,23 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   App,
   Button,
   Card,
   Descriptions,
   Dropdown,
+  Flex,
   Input,
   Modal,
   Skeleton,
-  Space,
   Tabs,
   Typography,
   type MenuProps,
 } from "antd";
-import { HistoryOutlined, MoreOutlined } from "@ant-design/icons";
+import { HistoryOutlined, MoreOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { usePermission } from "@/features/auth";
+import { usePermission, useSession } from "@/features/auth";
+import { OtpSigningModal, SIGNING_OTP_HEADER } from "@/features/esign";
 import { HistoryTimeline, WorkflowProgressCard } from "@/features/workflow";
 import { DateText, DateTimeText } from "@/shared/components/data/DateText";
 import { MoneyText } from "@/shared/components/data/MoneyText";
@@ -25,11 +26,14 @@ import { ReasonModal } from "@/shared/components/feedback/ReasonModal";
 import { DocumentHeader } from "@/shared/components/document/DocumentHeader";
 import { DocumentLayout } from "@/shared/components/document/DocumentLayout";
 import { SigningTag, StatusTag } from "@/shared/components/status/StatusTag";
+import { idempotencyHeader, useIdempotentMutation } from "@/shared/hooks/useIdempotentMutation";
 import { daysFromToday, formatDateRange } from "@/shared/lib/format";
+import { http } from "@/shared/lib/http";
 import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
 
 import type { AddendumType } from "../api/addenda";
 import { fetchContractPdf, type ContractResponse } from "../api/contracts";
+import { fetchSignedOrDocumentPdf } from "../api/pdf";
 import { AddendaTab } from "../components/AddendaTab";
 import { AddendumDrawer } from "../components/AddendumDrawer";
 import { AttachmentsPanel } from "../components/AttachmentsPanel";
@@ -72,8 +76,10 @@ export function ContractDetailPage() {
 
 function ContractDetail({ contract }: { contract: ContractResponse }) {
   const { message, modal } = App.useApp();
+  const { me } = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const isDirector = me.roles.includes("DIRECTOR");
   const canReadCustomer = usePermission("Customer.Read");
   const canReadSigning = usePermission("ESign.Read");
   const auditRead = usePermission("Audit.Read");
@@ -100,12 +106,49 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
   const [newTitle, setNewTitle] = useState(contract.title);
   const [addendumType, setAddendumType] = useState<AddendumType | undefined>();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [signOtpOpen, setSignOtpOpen] = useState(false);
+
+  const sendESign = useIdempotentMutation(
+    (otpChallengeId: string, key) =>
+      http.post(`/v1/contracts/${contract.id}/send-esign`, null, {
+        headers: {
+          ...idempotencyHeader(key).headers,
+          [SIGNING_OTP_HEADER]: otpChallengeId,
+        },
+      }),
+    {
+      onSuccess: () => {
+        setSignOtpOpen(false);
+        message.success("Đã xác thực OTP và gửi ký điện tử. Dấu mộc sẽ hoàn tất trong giây lát.");
+        invalidate(contract.id);
+      },
+      onError: (error) => message.error(errorMessage(error)),
+    },
+  );
+
+  useEffect(() => {
+    if (contract.signingState !== "IN_PROGRESS") return;
+    const timer = window.setInterval(() => invalidate(contract.id), 3000);
+    return () => window.clearInterval(timer);
+  }, [contract.id, contract.signingState, invalidate]);
+
+  const canDirectorSign =
+    isDirector &&
+    contract.status === "APPROVED" &&
+    contract.requiresESign &&
+    (contract.signingState === "PENDING" || contract.signingState === "FAILED");
 
   const can = (action: ContractResponse["allowedActions"][number]) =>
     contract.allowedActions.includes(action);
-  const tab = params.get("tab") ?? "info";
+  const tab = params.get("tab") ?? "document";
   const historyItems = history.data ?? [];
-  const loadContractPdf = useCallback(() => fetchContractPdf(contract.id), [contract.id]);
+  const loadContractPdf = useCallback(
+    () =>
+      fetchSignedOrDocumentPdf("CONTRACT", contract.id, contract.signingState, () =>
+        fetchContractPdf(contract.id),
+      ),
+    [contract.id, contract.signingState],
+  );
 
   const openAddendum = (type?: AddendumType) => {
     setAddendumType(type);
@@ -277,8 +320,21 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
         }
         actions={
           <>
+            {canDirectorSign && (
+              <Button
+                type="primary"
+                icon={<SafetyCertificateOutlined />}
+                loading={sendESign.isPending}
+                onClick={() => {
+                  if (sendESign.isSuccess) sendESign.resetKey();
+                  setSignOtpOpen(true);
+                }}
+              >
+                Ký điện tử
+              </Button>
+            )}
             {primary}
-            <PdfPreviewButton load={() => fetchContractPdf(contract.id)} />
+            <PdfPreviewButton load={loadContractPdf} />
             {(auditRead || auditReadAll) && (
               <Link to={`/audit/CONTRACT/${contract.id}`}>
                 <Button icon={<HistoryOutlined />}>Nhật ký Audit</Button>
@@ -310,6 +366,20 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
               activeKey={tab}
               onChange={(key) => setParams({ tab: key }, { replace: true })}
               items={[
+                {
+                  key: "document",
+                  label: "Xem PDF & Ghi chú",
+                  children: (
+                    <InlinePdfReviewPanel
+                      documentType="CONTRACT"
+                      documentId={contract.id}
+                      documentNumber={contract.number}
+                      loadPdf={loadContractPdf}
+                      versionKey={contract.signingState}
+                      allowCommenting={!["EXPIRED", "CANCELLED"].includes(contract.status)}
+                    />
+                  ),
+                },
                 {
                   key: "info",
                   label: "Thông tin",
@@ -414,19 +484,6 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
                   ),
                 },
                 {
-                  key: "document",
-                  label: "Xem PDF & Ghi chú",
-                  children: (
-                    <InlinePdfReviewPanel
-                      documentType="CONTRACT"
-                      documentId={contract.id}
-                      documentNumber={contract.number}
-                      loadPdf={loadContractPdf}
-                      allowCommenting={!["EXPIRED", "CANCELLED"].includes(contract.status)}
-                    />
-                  ),
-                },
-                {
                   key: "files",
                   label: `Tệp (${contract.attachments.length})`,
                   children: (
@@ -456,7 +513,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
           </Card>
         }
         side={
-          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          <Flex vertical gap={16}>
             <WorkflowProgressCard
               documentType="CONTRACT"
               documentId={contract.id}
@@ -465,7 +522,7 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
             <Card size="small" title="Hoạt động gần đây">
               <HistoryTimeline entries={toTimeline(historyItems)} limit={5} />
             </Card>
-          </Space>
+          </Flex>
         }
       />
 
@@ -526,6 +583,19 @@ function ContractDetail({ contract }: { contract: ContractResponse }) {
           onClose={() => setDrawerOpen(false)}
         />
       )}
+      <OtpSigningModal
+        open={signOtpOpen}
+        documentType="CONTRACT"
+        documentId={contract.id}
+        documentNumber={contract.number}
+        title="Ban Giám đốc xác thực OTP để ký điện tử Hợp đồng"
+        description="Xác thực bằng mã OTP 6 số gửi về số điện thoại của Ban Giám đốc để ký điện tử và đóng dấu mộc lên Hợp đồng."
+        confirmLabel="Xác nhận OTP & Ký hợp đồng"
+        onCancel={() => setSignOtpOpen(false)}
+        onVerified={async (challengeId) => {
+          await sendESign.mutateAsync(challengeId);
+        }}
+      />
     </>
   );
 }

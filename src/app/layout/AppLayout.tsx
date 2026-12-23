@@ -6,7 +6,6 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import { UserMenu, useSession } from "@/features/auth";
 import { useInboxCounters } from "@/features/workflow";
 import { BrandLogo } from "@/shared/components/brand/BrandLogo";
-import { BackendStatus } from "@/shared/components/layout/BackendStatus";
 
 import { activeNavItem, NAVIGATION, visibleNavigation } from "./navigation";
 import { NotificationBell } from "./NotificationBell";
@@ -112,7 +111,6 @@ export function AppLayout() {
             ]}
           />
           <div className="pf-header__actions">
-            {!isMobile && <BackendStatus />}
             <NotificationBell />
             <UserMenu />
           </div>

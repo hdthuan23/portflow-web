@@ -22,18 +22,19 @@ import {
 } from "../oidc";
 import { safeReturnTo } from "../returnTo";
 
-const REASON_ALERTS: Record<
-  Exclude<LoginReason, "idp-unavailable">,
-  { type: "success" | "warning" | "error"; message: string }
+const REASON_ALERTS: Partial<
+  Record<
+    Exclude<LoginReason, "idp-unavailable">,
+    { type: "success" | "warning" | "error"; message: string }
+  >
 > = {
-  "logged-out": { type: "success", message: "You have been signed out." },
   "session-expired": {
     type: "warning",
-    message: "Your session has expired. Please sign in again.",
+    message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   },
   "callback-error": {
     type: "error",
-    message: "Sign-in failed (the link has expired or was already used). Please try again.",
+    message: "Đăng nhập không thành công (liên kết đã hết hạn hoặc đã được sử dụng). Vui lòng thử lại.",
   },
 };
 
@@ -112,7 +113,7 @@ export function LoginPage() {
               <Alert
                 showIcon
                 type="error"
-                title="Could not reach the sign-in server. Please try again in a few minutes."
+                title="Không kết nối được máy chủ đăng nhập. Vui lòng thử lại sau ít phút."
                 action={
                   <Button size="small" onClick={() => startLogin()}>
                     Thử lại

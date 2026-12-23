@@ -33,28 +33,22 @@ export function OtpSigningModal({
   const [requesting, setRequesting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [nowMs, setNowMs] = useState(0);
+
+  const resetState = () => {
+    setChallenge(null);
+    setCode("");
+    setErrorText(null);
+    setNowMs(0);
+  };
 
   useEffect(() => {
-    if (!open) {
-      setChallenge(null);
-      setCode("");
-      setErrorText(null);
-      setSecondsLeft(0);
-      return;
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!challenge) return;
-    const tick = () => {
-      const diff = Math.max(0, Math.ceil((new Date(challenge.expiresAt).getTime() - Date.now()) / 1000));
-      setSecondsLeft(diff);
-    };
-    tick();
-    const timer = window.setInterval(tick, 1000);
+    if (!open || !challenge) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [challenge]);
+  }, [open, challenge]);
 
   const sendOtp = async () => {
     setRequesting(true);
@@ -62,6 +56,7 @@ export function OtpSigningModal({
     setCode("");
     try {
       const res = await requestSigningOtp(documentType, documentId, documentNumber);
+      setNowMs(Date.now());
       setChallenge(res);
       message.success(`Đã gửi mã OTP 6 số tới SĐT ${res.maskedPhone}`);
     } catch (err) {
@@ -90,6 +85,9 @@ export function OtpSigningModal({
     }
   };
 
+  const secondsLeft = challenge
+    ? Math.max(0, Math.ceil((new Date(challenge.expiresAt).getTime() - nowMs) / 1000))
+    : 0;
   const expired = !!challenge && secondsLeft === 0;
 
   return (
@@ -102,6 +100,7 @@ export function OtpSigningModal({
         </Space>
       }
       onCancel={onCancel}
+      afterClose={resetState}
       footer={null}
       destroyOnHidden
       maskClosable={false}

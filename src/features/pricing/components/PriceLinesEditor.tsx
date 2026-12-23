@@ -98,7 +98,7 @@ export function PriceLinesEditor({
         <Alert
           type="info"
           showIcon
-          title="Select a service group before adding a price line."
+          title="Vui lòng chọn nhóm dịch vụ trước khi thêm dòng giá."
           style={{ marginBottom: 8 }}
         />
       )}
@@ -109,7 +109,7 @@ export function PriceLinesEditor({
         dataSource={value}
         scroll={{ x: 760 }}
         loading={services.isLoading}
-        locale={{ emptyText: "No price lines yet" }}
+        locale={{ emptyText: "Chưa có dòng giá nào" }}
         onRow={(line) => ({
           style:
             line.serviceCode && errorCodes.includes(line.serviceCode)
@@ -121,11 +121,12 @@ export function PriceLinesEditor({
             title: "Dịch vụ",
             key: "service",
             width: 300,
+            onCell: () => ({ style: { verticalAlign: "top" } }),
             render: (_, line) => (
               <Select
                 showSearch={{ optionFilterProp: "label" }}
                 value={line.serviceCode}
-                placeholder="Select a service"
+                placeholder="Chọn dịch vụ"
                 options={optionsFor(line.serviceCode)}
                 onChange={(code: string) => patch(line.key, { serviceCode: code })}
                 style={{ width: "100%" }}
@@ -140,6 +141,7 @@ export function PriceLinesEditor({
             title: "ĐVT",
             key: "uom",
             width: 110,
+            onCell: () => ({ style: { verticalAlign: "top", paddingTop: 13 } }),
             render: (_, line) => {
               const service = line.serviceCode ? byCode.get(line.serviceCode) : undefined;
               return service ? (
@@ -158,6 +160,7 @@ export function PriceLinesEditor({
             title: `Đơn giá (${currencySuffix(currency)})`,
             key: "price",
             width: 200,
+            onCell: () => ({ style: { verticalAlign: "top" } }),
             render: (_, line) => {
               const hint = line.serviceCode ? reference?.get(line.serviceCode) : undefined;
               const before = line.serviceCode ? previous?.get(line.serviceCode) : undefined;
@@ -208,6 +211,7 @@ export function PriceLinesEditor({
             title: "SL tối thiểu",
             key: "minQty",
             width: 120,
+            onCell: () => ({ style: { verticalAlign: "top" } }),
             render: (_, line) => (
               <InputNumber<number>
                 min={0}
@@ -222,6 +226,7 @@ export function PriceLinesEditor({
           {
             title: "Ghi chú",
             key: "note",
+            onCell: () => ({ style: { verticalAlign: "top" } }),
             render: (_, line) => (
               <Input
                 value={line.note ?? ""}
@@ -233,6 +238,7 @@ export function PriceLinesEditor({
           {
             key: "remove",
             width: 48,
+            onCell: () => ({ style: { verticalAlign: "top" } }),
             render: (_, line) => (
               <Button
                 type="text"

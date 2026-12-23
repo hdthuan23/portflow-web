@@ -119,6 +119,20 @@ export const billingApi = {
     ).then((r) => r.data),
   pdf: (id: string) =>
     http.get<Blob>(`${root}/${id}/pdf`, { responseType: "blob" }).then((r) => r.data),
+  signedOrOriginalPdf: async (sheet: Pick<PaymentSheet, "id" | "signingSessionId" | "signedFileId">) => {
+    if (sheet.signingSessionId && sheet.signedFileId) {
+      try {
+        const res = await http.get<Blob>(
+          `/v1/signing-sessions/${sheet.signingSessionId}/files/signed/content`,
+          { responseType: "blob", timeout: 30_000 },
+        );
+        return res.data;
+      } catch {
+        // Fallback to generated sheet PDF if signed file is temporarily unavailable.
+      }
+    }
+    return http.get<Blob>(`${root}/${sheet.id}/pdf`, { responseType: "blob" }).then((r) => r.data);
+  },
   createOptions: (contractId?: string, periodId?: string) =>
     http
       .get<BillingCreateOptions>(`${root}/create-options`, { params: { contractId, periodId } })

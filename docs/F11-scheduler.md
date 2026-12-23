@@ -1,10 +1,21 @@
-# F11 – Scheduler (Bộ lập lịch & job theo ngày)
+# F11 – Scheduler (Bộ lập lịch & Job định kỳ)
 
-> Owner: **BE4** · Sprint: **S3** (khung + job hợp đồng/bảng giá/nhắc hạn) · **S4–S5** (job dọn dẹp, tích hợp job F03/F08) · Độ khó: ★★☆☆☆ · MoSCoW: MUST
-> Tham chiếu: [00-MASTER-PLAN](00-MASTER-PLAN.md) · thiết kế gốc §1.2 (system actor Scheduler), CTR-05, §2.4 (Quartz/ShedLock), §3.7, §9 (múi giờ) · [F04](F04-contract-addendum.md) · [F05](F05-catalog-pricing.md) · [F03](F03-workflow-engine.md) · [F08](F08-esign.md)
+> **Cập nhật:** 24/12/2026 · **Nền code hiện tại:** `.NET 10` (`PortFlow.Shared` `IScheduledJob` / `JobLockProvider` + các job từng phân hệ) + `React 19 / TypeScript` (`src/features/admin/scheduler`) · **Schema DB:** `shared.shedlock`
+> Tham chiếu: [F03](F03-workflow-engine.md) · [F04](F04-contract-addendum.md) · [F05](F05-catalog-pricing.md) · [F08](f08-esign.md) · [F09](F09-notification.md)
+
+> **Cập nhật triển khai thực tế (24/12/2026 — đồng bộ code .NET 10 & React 19):**
+> - **Cơ chế khóa phân tán an toàn theo từng lượt chạy (`JobLockProvider`):** Cố định quyền sở hữu lock theo từng run (tránh giải phóng nhầm lock của tiến trình khác khi chạy worker song song) dùng chung bảng `shared.shedlock`.
+> - **Các job định kỳ đã vận hành đầy đủ:**
+>   - `ContractLifecycleJob` + nhắc hạn hợp đồng chống trùng (`V2026_12_16_0900__contract_reminder_dedup.sql`): tự kích hoạt `APPROVED → ACTIVE`, hết hạn `ACTIVE → EXPIRED`, gửi nhắc sắp hết hạn.
+>   - `PriceListLifecycleJob`: tự chuyển `APPROVED → EFFECTIVE`, thay thế bản cũ (`SUPERSEDED`), hết hạn và gửi thông báo nhắc hạn bảng giá (`F09`).
+>   - `SlaScanner` (`0 */5 * * * *`): quét bước duyệt quá hạn SLA và phát thông báo nhắc người duyệt (`F09`).
+>   - `ESign` workers: gửi phiên ký (`PENDING_SEND`), retry backoff, poll dự phòng mỗi 15 phút, hết hạn phiên ký (TTL 7 ngày), phục hồi phiên kẹt `SENDING`.
+>   - `KeycloakUserSyncJob`: đồng bộ danh bạ người dùng từ Keycloak.
+> - **Màn hình Quản trị Job định kỳ (`/admin/scheduler`):** Cho phép `ADMIN` theo dõi lịch chạy, trạng thái lần chạy gần nhất và kích hoạt chạy tay phục vụ kiểm thử/vận hành.
+> - *(Các mục chi tiết bên dưới giữ lại làm đặc tả kiến trúc & lịch trình gốc; lưu ý tên package Java trong tài liệu gốc tương ứng với .NET 10 `IScheduledJob`.)*
 
 <!-- GLOSSARY:BEGIN -->
-> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở. Giải thích đầy đủ: [02-THUAT-NGU.md](02-THUAT-NGU.md).
+> 📖 **Chú thích mã ký hiệu.** `FR` = yêu cầu chức năng · `NFR` = yêu cầu phi chức năng · `CTR` = quy tắc Hợp đồng · `PRC` = quy tắc Bảng giá · `PAY` = quy tắc Bảng thanh toán · `APR` = quy tắc Phê duyệt · `QĐ` = quyết định thiết kế · `Q` = câu hỏi mở.
 
 <details>
 <summary>Các mã dùng trong file này (10)</summary>

@@ -249,11 +249,32 @@ body {
   color: rgb(0 0 0 / 55%);
 }
 
+.pf-doc-side {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
 @media (min-width: 1200px) {
   .pf-doc-side {
     position: sticky;
-    top: 16px;
+    top: 72px;
   }
+
+  .pf-doc-side--below-bar {
+    top: 136px;
+  }
+}
+
+.pf-review-sticky-bar {
+  position: sticky;
+  top: 56px;
+  z-index: 9;
+  margin-bottom: 16px;
+}
+
+.pf-review-sticky-bar .ant-card {
+  box-shadow: 0 6px 18px rgb(16 36 62 / 9%);
 }
 
 .pf-clickable-row {
