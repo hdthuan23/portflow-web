@@ -53,7 +53,7 @@ it("hiển thị tệp ký chỉ khi có bản đã ký", async () => {
     data: { items: [{ ...session, status: "SIGNED", signedFileId: "signed-file" }], total: 1 },
   });
   renderWithProviders(<SigningPanel documentId="contract-1" />);
-  expect(await screen.findByRole("button", { name: "Tải PDF đã ký" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "PDF đã ký" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Hủy ký" })).not.toBeInTheDocument();
 });
 

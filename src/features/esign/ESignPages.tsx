@@ -1,4 +1,4 @@
-import { useState, useDeferredValue } from "react";
+import { useEffect, useRef, useState, useDeferredValue } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -7,7 +7,6 @@ import {
   Card,
   Descriptions,
   Empty,
-  Flex,
   Input,
   Modal,
   Select,
@@ -168,106 +167,112 @@ export function SigningPanel({
     }
   };
   return (
-    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <Alert
         type="info"
         showIcon
-        title="Ký điện tử giả lập"
-        description="Theo dõi phiên ký, tải tài liệu và xem lịch sử xử lý. Bản ký simulator phục vụ kiểm thử, không phải chữ ký số pháp lý."
+        style={{ padding: "8px 12px" }}
+        title={
+          documentType === "CONTRACT" ||
+          documentType === "ADDENDUM" ||
+          documentType === "PAYMENT_SHEET"
+            ? "Ban Giám đốc xác thực OTP SMS để ký điện tử"
+            : "Ký điện tử giả lập"
+        }
+        description="Bản ký mô phỏng (Simulator): theo dõi phiên ký, xem/tải PDF gốc & bản đã đóng mộc tròn đỏ, không phải chữ ký số pháp lý."
       />
-      {(documentType === "CONTRACT" ||
-        documentType === "ADDENDUM" ||
-        documentType === "PAYMENT_SHEET") && (
-        <Alert
-          type="info"
-          showIcon
-          title="Ban Giám đốc xác thực OTP SMS để ký điện tử"
-          description="Sau khi hồ sơ được phê duyệt, Ban Giám đốc xác thực mã OTP gửi về điện thoại để tiến hành ký điện tử và đóng dấu mộc tròn đỏ công ty lên tài liệu."
-        />
-      )}
-      <Flex justify="space-between" gap={12} wrap>
-        <Typography.Text strong>Phiên ký của hồ sơ</Typography.Text>
-        <Space>
-          <Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>
-            Làm mới
-          </Button>
-          {canSend &&
-            (documentType === "CONTRACT" ||
-              documentType === "PAYMENT_SHEET" ||
-              documentType === "ADDENDUM") && (
-            <Button
-              type="primary"
-              icon={<FileProtectOutlined aria-hidden />}
-              loading={send.isPending}
-              disabled={page !== 1 || active || !query.data || query.isError}
-              onClick={() => {
-                if (send.isSuccess) send.resetKey();
-                setOtpOpen(true);
-              }}
-            >
-              Ký điện tử
+      <Card
+        size="small"
+        title="Phiên ký của hồ sơ"
+        extra={
+          <Space size="small">
+            <Button size="small" icon={<ReloadOutlined />} onClick={() => void query.refetch()}>
+              Làm mới
             </Button>
-          )}
-        </Space>
-      </Flex>
-      {query.isError ? (
-        <Alert
-          type="error"
-          title="Không tải được phiên ký"
-          description={errorMessage(query.error)}
-        />
-      ) : (
-        <Table<Session>
-          rowKey="id"
-          loading={query.isLoading}
-          dataSource={rows}
-          scroll={{ x: 620 }}
-          pagination={{
-            current: page,
-            pageSize: 10,
-            total: query.data?.total ?? 0,
-            onChange: setPage,
-            showSizeChanger: false,
-          }}
-          locale={{ emptyText: <Empty description="Hồ sơ chưa có phiên ký" /> }}
-          columns={[
-            { title: "Tạo lúc", dataIndex: "createdAt", render: (v) => <DateTimeText value={v} /> },
-            { title: "Trạng thái", dataIndex: "status", render: badge },
-            { title: "Lần gửi", dataIndex: "attempt" },
-            {
-              title: "Thao tác",
-              render: (_, row) => (
-                <Space>
-                  <Button size="small" onClick={() => setSelected(row.id)}>
-                    Chi tiết
-                  </Button>
-                  {hasPermission("ESign.Cancel") &&
-                    ["PENDING_SEND", "IN_PROGRESS", "PENDING_MANUAL_RETRY"].includes(
-                      row.status,
-                    ) && (
-                      <Button
-                        danger
-                        size="small"
-                        onClick={() => {
-                          cancel.resetKey();
-                          setReason("");
-                          setCancelId(row.id);
-                        }}
-                      >
-                        Hủy ký
-                      </Button>
-                    )}
-                </Space>
-              ),
-            },
-          ]}
-        />
-      )}
+            {canSend &&
+              (documentType === "CONTRACT" ||
+                documentType === "PAYMENT_SHEET" ||
+                documentType === "ADDENDUM") && (
+              <Button
+                size="small"
+                type="primary"
+                icon={<FileProtectOutlined aria-hidden />}
+                loading={send.isPending}
+                disabled={page !== 1 || active || !query.data || query.isError}
+                onClick={() => {
+                  if (send.isSuccess) send.resetKey();
+                  setOtpOpen(true);
+                }}
+              >
+                Ký điện tử
+              </Button>
+            )}
+          </Space>
+        }
+      >
+        {query.isError ? (
+          <Alert
+            type="error"
+            title="Không tải được phiên ký"
+            description={errorMessage(query.error)}
+          />
+        ) : (
+          <Table<Session>
+            rowKey="id"
+            size="small"
+            loading={query.isLoading}
+            dataSource={rows}
+            scroll={{ x: 620 }}
+            pagination={{
+              current: page,
+              pageSize: 10,
+              total: query.data?.total ?? 0,
+              onChange: setPage,
+              showSizeChanger: false,
+              size: "small",
+              hideOnSinglePage: true,
+            }}
+            locale={{ emptyText: <Empty description="Hồ sơ chưa có phiên ký" /> }}
+            columns={[
+              { title: "Tạo lúc", dataIndex: "createdAt", render: (v) => <DateTimeText value={v} /> },
+              { title: "Trạng thái", dataIndex: "status", render: badge },
+              { title: "Lần gửi", dataIndex: "attempt", width: 100 },
+              {
+                title: "Thao tác",
+                width: 180,
+                render: (_, row) => (
+                  <Space size="small">
+                    <Button size="small" onClick={() => setSelected(row.id)}>
+                      Chi tiết
+                    </Button>
+                    {hasPermission("ESign.Cancel") &&
+                      ["PENDING_SEND", "IN_PROGRESS", "PENDING_MANUAL_RETRY"].includes(
+                        row.status,
+                      ) && (
+                        <Button
+                          danger
+                          size="small"
+                          onClick={() => {
+                            cancel.resetKey();
+                            setReason("");
+                            setCancelId(row.id);
+                          }}
+                        >
+                          Hủy ký
+                        </Button>
+                      )}
+                  </Space>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Card>
       {current && (
-        <Card title="Chi tiết phiên ký" extra={badge(current.status)}>
+        <Card size="small" title="Chi tiết phiên ký" extra={badge(current.status)}>
           <Descriptions
             size="small"
-            column={1}
+            column={{ xs: 1, lg: 2 }}
             items={[
               {
                 key: "id",
@@ -282,9 +287,9 @@ export function SigningPanel({
               {
                 key: "signers",
                 label: "Người ký",
-                span: 1,
+                span: 2,
                 children: (
-                  <Space orientation="vertical">
+                  <Space orientation="vertical" size={2}>
                     {current.signers.map((s) => (
                       <div key={s.order}>
                         {s.name} · {s.email}
@@ -296,38 +301,42 @@ export function SigningPanel({
               {
                 key: "hash",
                 label: "SHA-256 gốc",
-                span: 1,
+                span: 2,
                 children: (
                   <Typography.Text style={{ overflowWrap: "anywhere" }} copyable>
                     {current.fileSha256}
                   </Typography.Text>
                 ),
               },
+              ...(current.signedFileSha256
+                ? [
+                    {
+                      key: "signedHash",
+                      label: "SHA-256 bản ký",
+                      span: 2,
+                      children: (
+                        <Typography.Text style={{ overflowWrap: "anywhere" }} copyable>
+                          {current.signedFileSha256}
+                        </Typography.Text>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
-          {current.signedFileSha256 && (
-            <Typography.Paragraph
-              style={{ overflowWrap: "anywhere", marginTop: 12 }}
-              copyable={{ text: current.signedFileSha256 }}
-            >
-              SHA-256 bản ký: {current.signedFileSha256}
-            </Typography.Paragraph>
-          )}
           {current.lastError && (
             <Alert
               type="warning"
               showIcon
               title="Thông tin xử lý"
               description={current.lastError}
-              style={{ margin: "16px 0" }}
+              style={{ margin: "12px 0" }}
             />
           )}
-          <Space wrap style={{ margin: "16px 0" }}>
-            <Button onClick={() => void download(current.id, "original")}>Tải PDF gốc</Button>
+          <Space wrap style={{ margin: "12px 0 16px" }}>
+            <Button onClick={() => void download(current.id, "original")}>PDF gốc</Button>
             {current.signedFileId && (
-              <Button type="primary" onClick={() => void download(current.id, "signed")}>
-                Tải PDF đã ký
-              </Button>
+              <Button onClick={() => void download(current.id, "signed")}>PDF đã ký</Button>
             )}
           </Space>
           <Timeline
@@ -399,9 +408,24 @@ export function ESignPage() {
   const isAddendum = documentType === "ADDENDUM";
   const canRead = hasPermission(isPayment ? "PaymentSheet.Read" : "Contract.Read");
   const canReadCustomers = hasPermission("Customer.Read");
-  const [customerId, setCustomerId] = useState<string | undefined>();
+  const customerId = params.get("customerId") ?? undefined;
   const [search, setSearch] = useState("");
+  const autoSelectRef = useRef(false);
   const queryText = useDeferredValue(search);
+  const defaultType: "CONTRACT" | "PAYMENT_SHEET" =
+    !hasPermission("Contract.Read") && hasPermission("PaymentSheet.Read")
+      ? "PAYMENT_SHEET"
+      : "CONTRACT";
+  const updateParams = (
+    next: { documentType?: string; customerId?: string; documentId?: string },
+    replace = false,
+  ) => {
+    const out: Record<string, string> = {};
+    if (next.documentType) out.documentType = next.documentType;
+    if (next.customerId) out.customerId = next.customerId;
+    if (next.documentId) out.documentId = next.documentId;
+    setParams(out, { replace });
+  };
   const customersQuery = useQuery({
     queryKey: ["esign-customers"],
     queryFn: () =>
@@ -426,6 +450,11 @@ export function ESignPage() {
         );
         return data.items
           .filter((s) => !customerId || s.customerId === customerId)
+          .sort((a, b) => {
+            const rank = (st: string) =>
+              st === "ISSUED" || st === "SIGNED" ? 0 : st === "SIGNING" || st === "APPROVED" ? 1 : 2;
+            return rank(a.status) - rank(b.status);
+          })
           .map((s) => {
             const cust = s.customerId ? customerNameById.get(s.customerId) : undefined;
             return {
@@ -487,6 +516,24 @@ export function ESignPage() {
     },
     enabled: canRead,
   });
+  useEffect(() => {
+    if (!autoSelectRef.current || !customerId || id || documents.isFetching || !documents.data?.length) return;
+    autoSelectRef.current = false;
+    const out: Record<string, string> = {
+      documentType,
+      customerId,
+      documentId: documents.data[0].value,
+    };
+    setParams(out, { replace: true });
+  }, [customerId, id, documentType, documents.isFetching, documents.data, setParams]);
+  const hasActiveFilter = Boolean(
+    customerId || id || search || documentType !== defaultType,
+  );
+  const resetFilters = () => {
+    autoSelectRef.current = false;
+    setSearch("");
+    setParams({});
+  };
   const detail = useQuery({
     queryKey: [isAddendum ? "addendum" : "contract", id],
     queryFn: () =>
@@ -525,7 +572,8 @@ export function ESignPage() {
               ]}
               onChange={(value) => {
                 setSearch("");
-                setParams({ documentType: value });
+                autoSelectRef.current = Boolean(customerId);
+                updateParams({ documentType: value, customerId });
               }}
             />
             {canReadCustomers && (
@@ -544,13 +592,18 @@ export function ESignPage() {
                   label: `${c.code} · ${c.name}`,
                 }))}
                 onChange={(value) => {
-                  setCustomerId(value);
-                  setParams({ documentType });
+                  setSearch("");
+                  autoSelectRef.current = Boolean(value);
+                  updateParams({ documentType, customerId: value });
                 }}
               />
             )}
+            <Button disabled={!hasActiveFilter} onClick={resetFilters}>
+              Xóa lọc
+            </Button>
           </Space>
           <Select
+            allowClear
             showSearch
             filterOption={false}
             onSearch={setSearch}
@@ -566,7 +619,10 @@ export function ESignPage() {
             loading={documents.isLoading}
             value={id ?? undefined}
             options={documents.data}
-            onChange={(value) => setParams({ documentType, documentId: value })}
+            onChange={(value) => {
+              autoSelectRef.current = false;
+              updateParams({ documentType, customerId, documentId: value });
+            }}
           />
           {documents.isError && <Alert type="error" title={errorMessage(documents.error)} />}
         </Space>

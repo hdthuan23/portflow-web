@@ -43,6 +43,10 @@ const actionNames: Record<string, string> = {
   "adjustment-lines": "Thêm dòng điều chỉnh",
 };
 
+const INTEGER_UOMS = new Set(["CONT20", "CONT40", "CONT45", "TEU", "TRIP", "SET"]);
+const isIntegerUom = (uom?: string | null) =>
+  Boolean(uom && INTEGER_UOMS.has(uom.trim().toUpperCase()));
+
 export function PaymentSheetDetailPage() {
   const { id } = useParams();
   const { me, hasPermission } = useSession();
@@ -54,6 +58,7 @@ export function PaymentSheetDetailPage() {
   const [pdfLoading, setPdfLoading] = useState(false);
 
   const [form] = Form.useForm();
+  const selectedOriginalLineId = Form.useWatch<string | undefined>("originalLineId", form);
   const detail = useQuery({
     queryKey: ["billing", "detail", id],
     queryFn: () => billingApi.detail(id!),
@@ -73,6 +78,10 @@ export function PaymentSheetDetailPage() {
     queryFn: () => billingApi.detail(parentId!),
     enabled: !!parentId,
   });
+  const selectedOriginalLine = original.data?.lines.find(
+    (line) => line.id === selectedOriginalLineId,
+  );
+  const adjustmentRequireInteger = isIntegerUom(selectedOriginalLine?.uomSnapshot);
   const mutation = useIdempotentMutation(
     (input: { operation: string; values: Record<string, unknown>; lineId?: string }, key) =>
       billingApi.action(id!, input.operation, input.values, key, input.lineId),
@@ -467,10 +476,51 @@ export function PaymentSheetDetailPage() {
               </Form.Item>
               <Form.Item
                 name="quantity"
-                label="Sản lượng điều chỉnh (số dương)"
-                rules={[{ required: true, type: "number", min: 0.001 }]}
+                label={
+                  selectedOriginalLine
+                    ? `Sản lượng điều chỉnh (${selectedOriginalLine.uomSnapshot})`
+                    : "Sản lượng điều chỉnh (số dương)"
+                }
+                dependencies={["originalLineId"]}
+                rules={[
+                  {
+                    required: true,
+                    type: "number",
+                    min: adjustmentRequireInteger ? 1 : 0.001,
+                    message: adjustmentRequireInteger
+                      ? "Nhập số nguyên dương (>= 1)"
+                      : "Nhập số lượng > 0",
+                  },
+                  {
+                    validator: (_, value) => {
+                      if (
+                        adjustmentRequireInteger &&
+                        value !== undefined &&
+                        value !== null &&
+                        !Number.isInteger(Number(value))
+                      ) {
+                        return Promise.reject(
+                          new Error(
+                            `Đơn vị tính ${selectedOriginalLine?.uomSnapshot ?? ""} chỉ cho phép nhập số nguyên dương (1, 2, 3...)`,
+                          ),
+                        );
+                      }
+                      return Promise.resolve();
+                    },
+                  },
+                ]}
               >
-                <InputNumber min={0.001} precision={3} />
+                <InputNumber
+                  min={adjustmentRequireInteger ? 1 : 0.001}
+                  step={adjustmentRequireInteger ? 1 : 0.5}
+                  precision={adjustmentRequireInteger ? undefined : 3}
+                  style={{ width: "100%" }}
+                  placeholder={
+                    adjustmentRequireInteger
+                      ? "Nhập số nguyên (1, 2, 3...)"
+                      : "Nhập sản lượng điều chỉnh"
+                  }
+                />
               </Form.Item>
             </>
           )}
