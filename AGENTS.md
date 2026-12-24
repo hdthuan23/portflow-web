@@ -14,7 +14,7 @@ Luồng chính: Khách hàng → Hợp đồng & Phụ lục → Danh mục & B�
 
 ## 3. Quy trình
 - Thứ tự: spec → `advisor` → `implement` → `test` → `review` → PR vào `TEST`.
-- Bảo gộp PR vào `TEST`. `TEST` chạy ổn hết luồng thì Thuận rà lại và merge lên `master`.
+- Thành viên tự mở PR và gộp vào `TEST` theo skill `merge-integration` sau khi qua kiểm tra. `TEST` chạy ổn hết luồng thì Thuận rà lại và merge lên `master`.
 - Tính năng đụng cả 2 repo: chốt API → code API → code web → chạy E2E. Merge PR API trước, PR web sau.
 - Đổi API thì mô tả PR phải ghi: endpoint, trường thêm/bỏ/đổi tên, mã lỗi, quyền, và link PR bên repo kia.
 - Task Jira chỉ chuyển sang hoàn thành khi code đã có trên `TEST`.

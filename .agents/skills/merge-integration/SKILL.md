@@ -1,6 +1,6 @@
 ---
 name: merge-integration
-description: Hỗ trợ Bảo gộp PR frontend vào nhánh TEST của portflow-web, xử lý conflict và kiểm tra khớp với API.
+description: Quy trình chung cho cả nhóm khi gộp PR frontend vào nhánh TEST của portflow-web, xử lý conflict và kiểm tra khớp với API.
 ---
 
 # Gộp nhánh frontend vào `TEST`
@@ -15,7 +15,7 @@ description: Hỗ trợ Bảo gộp PR frontend vào nhánh TEST của portflow-
 4. **Gỡ conflict:** đọc cả hai bên, giữ đủ code và test của mỗi bạn. Khác nhau về nghiệp vụ thì hỏi người phụ trách.
 5. **Dữ liệu giả:** tìm chỗ còn dùng dữ liệu tạm và nối sang API thật.
 6. **Kiểm tra:** chạy skill `verify-web`. Gộp xong một đợt thì chạy skill `e2e-browser-qa`.
-7. **Tóm tắt cho Bảo:** conflict ở đâu, chọn cách nào, kết quả từng lệnh, việc còn lại. Bảo đồng ý rồi mới gộp vào `TEST`.
+7. **Tóm tắt trước khi gộp:** conflict ở đâu, chọn cách nào, kết quả từng lệnh, việc còn lại. Chỉ gộp vào `TEST` khi người thực hiện đã kiểm tra và đồng ý.
 
 Chỉ báo Thuận khi `TEST` của **cả 2 repo** đã qua kiểm tra và chạy hết luồng E2E.
 
