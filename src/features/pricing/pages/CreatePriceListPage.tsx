@@ -151,12 +151,17 @@ export function CreatePriceListPage() {
     let values: HeaderValues;
     try {
       values = await form.validateFields();
-    } catch {
+    } catch (invalid) {
+      const first = (invalid as { errorFields?: { name: (string | number)[] }[] }).errorFields?.[0];
+      if (first) form.scrollToField(first.name, { behavior: "smooth", block: "center" });
+      message.error("Còn thông tin chưa hợp lệ. Vui lòng kiểm tra các ô được đánh dấu đỏ.");
       return;
     }
     const lineIssues = lineProblems(lines);
     if (lineIssues.length > 0) {
       setProblems(lineIssues);
+      message.error("Dòng giá chưa hợp lệ. Xem chi tiết ở đầu trang.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     if (andSubmit && overlapping.length > 0) {
@@ -216,6 +221,8 @@ export function CreatePriceListPage() {
         );
       }
       setError(createError);
+      message.error(errorMessage(createError));
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 

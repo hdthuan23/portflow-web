@@ -13,6 +13,7 @@ import {
 import dayjs, { type Dayjs } from "dayjs";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { Can } from "@/features/auth";
 import { useServices } from "@/features/catalog/hooks/useCatalog";
 import { DateText } from "@/shared/components/data/DateText";
 import { MoneyText } from "@/shared/components/data/MoneyText";
@@ -114,7 +115,7 @@ export function PriceResolvePage() {
                   value: service.code,
                   label: `${service.code} – ${service.name}`,
                 }))}
-                placeholder="Select a service"
+                placeholder="Chọn dịch vụ"
                 aria-label="Dịch vụ"
               />
             </Form.Item>
@@ -179,12 +180,14 @@ export function PriceResolvePage() {
               type="error"
               showIcon
               style={{ marginBottom: 16 }}
-              title={`${gapServices.length} dịch vụ thiếu giá trong kỳ – bảng thanh toán sẽ không lập được (PAY_PRICE_NOT_FOUND).`}
+              title={`${gapServices.length} dịch vụ thiếu giá trong kỳ – bảng thanh toán sẽ không lập được.`}
               description={gapServices.join(", ")}
               action={
-                <Link to={`/pricing/new?scope=CONTRACT&scopeId=${contractId}`}>
-                  <Button size="small">Tạo bảng giá HĐ</Button>
-                </Link>
+                <Can permission="PriceList.Create">
+                  <Link to={`/pricing/new?scope=CONTRACT&scopeId=${contractId}`}>
+                    <Button size="small">Tạo bảng giá HĐ</Button>
+                  </Link>
+                </Can>
               }
             />
           )}
@@ -229,7 +232,7 @@ export function PriceResolvePage() {
                 render: (_, segment) => (
                   <Link to={`/pricing/${segment.priceListId}`}>
                     Bảng giá v{segment.priceListVersion}
-                    {segment.sourceAddendumId ? " 📎" : ""}
+                    {segment.sourceAddendumId ? " (phụ lục)" : ""}
                   </Link>
                 ),
               },

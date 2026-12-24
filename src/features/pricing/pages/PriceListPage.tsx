@@ -229,7 +229,7 @@ export function PriceListPage() {
                     {row.code} · v{row.listVersion}
                   </Typography.Text>
                   {row.revisionNumber > 0 && (
-                    <Typography.Text type="secondary">rev {row.revisionNumber}</Typography.Text>
+                    <Typography.Text type="secondary">Lần sửa {row.revisionNumber}</Typography.Text>
                   )}
                   {row.usedInBilling && (
                     <Tooltip title="Đã dùng lập bảng thanh toán – không thể chỉnh sửa">

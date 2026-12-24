@@ -16,7 +16,7 @@ interface Props {
 
 export function VersionTimeline({ versions, currentId, selected, onSelect }: Props) {
   if (versions.length === 0)
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No versions yet." />;
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có phiên bản nào." />;
   const referenced = new Set(versions.map((v) => v.previousVersionId).filter(Boolean));
   const inChain = (v: VersionItem) =>
     !!v.previousVersionId ||
@@ -40,12 +40,12 @@ export function VersionTimeline({ versions, currentId, selected, onSelect }: Pro
       <Checkbox
         checked={selected.includes(v.id)}
         onChange={(event) => toggle(v.id, event.target.checked)}
-        aria-label={`Select v${v.listVersion} to compare`}
+        aria-label={`Chọn v${v.listVersion} để so sánh`}
       />
       <Typography.Text strong>v{v.listVersion}</Typography.Text>
       <Link to={`/pricing/${v.id}`}>{v.code}</Link>
       {v.revisionNumber > 0 && (
-        <Typography.Text type="secondary">rev {v.revisionNumber}</Typography.Text>
+        <Typography.Text type="secondary">Lần sửa {v.revisionNumber}</Typography.Text>
       )}
       <StatusTag kind="PRICE_LIST" status={v.status} />
       <Typography.Text type="secondary">{formatDateRange(v.validFrom, v.validTo)}</Typography.Text>

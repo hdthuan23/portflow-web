@@ -131,6 +131,8 @@ function LinesTable({ detail }: { detail: PriceListDetail }) {
                   if (change.change !== "CHANGED")
                     return <Typography.Text type="secondary">—</Typography.Text>;
                   const pct = Number(change.deltaPct ?? 0);
+                  if (pct === 0)
+                    return <Typography.Text type="secondary">Đổi điều kiện</Typography.Text>;
                   return (
                     <Typography.Text type={pct < 0 ? "success" : "danger"}>
                       {pct < 0 ? "▼" : "▲"} {Math.abs(pct)}%
@@ -269,6 +271,9 @@ export function PriceListDetailPage() {
 
   const detail = query.data;
   const actions = priceListActions(detail, me, hasPermission);
+  const linesOpen = editingLines && actions.has("UPDATE");
+  // "Yêu cầu sửa" đưa về DRAFT mà không tăng revisionNumber, nên phải xét cả lịch sử duyệt.
+  const returned = detail.status === "DRAFT" && (!!lastRejection || detail.revisionNumber > 0);
   const canReadAudit = hasPermission("Audit.Read") || hasPermission("Audit.ReadAll");
   const groupName =
     detail.serviceType === "*"
@@ -291,11 +296,7 @@ export function PriceListDetailPage() {
     submit.resetKey();
     submit.mutate(id, {
       onSuccess: () =>
-        message.success(
-          detail.revisionNumber > 0
-            ? "Đã gửi lại bảng giá để phê duyệt"
-            : "Đã gửi duyệt bảng giá",
-        ),
+        message.success(returned ? "Đã gửi lại bảng giá để phê duyệt" : "Đã gửi duyệt bảng giá"),
       onError: (error) => {
         if (errorCodeOf(error) === "PRC_EMPTY_LINES") setTab("lines");
         message.error(errorMessage(error));
@@ -333,9 +334,14 @@ export function PriceListDetailPage() {
   const primary: React.ReactNode[] = [];
   if (actions.has("SUBMIT")) {
     primary.push(
-      <Button key="submit" type="primary" loading={submit.isPending} onClick={doSubmit}>
-        {detail.revisionNumber > 0 ? "Gửi lại" : "Gửi duyệt"}
-      </Button>,
+      <Tooltip
+        key="submit"
+        title={linesOpen ? "Lưu hoặc hủy phần sửa dòng giá trước khi gửi duyệt." : undefined}
+      >
+        <Button type="primary" disabled={linesOpen} loading={submit.isPending} onClick={doSubmit}>
+          {returned ? "Gửi lại" : "Gửi duyệt"}
+        </Button>
+      </Tooltip>,
     );
   }
   if (actions.has("REVISE")) {
@@ -402,13 +408,13 @@ export function PriceListDetailPage() {
         tags={
           <>
             {detail.revisionNumber > 0 && (
-              <Tooltip title="v = phiên bản bảng giá; rev = số lần sửa trước khi duyệt">
-                <Typography.Text type="secondary">rev {detail.revisionNumber}</Typography.Text>
+              <Tooltip title="Số lần sửa lại sau khi bị từ chối, vẫn cùng phiên bản">
+                <Typography.Text type="secondary">Lần sửa {detail.revisionNumber}</Typography.Text>
               </Tooltip>
             )}
             <StatusTag kind="PRICE_LIST" status={detail.status} />
             {detail.usedInBilling && (
-              <Tooltip title="Đã dùng lập bảng thanh toán – không thể sửa hoặc hủy (PRC-05)">
+              <Tooltip title="Đã dùng lập bảng thanh toán – không thể sửa hoặc hủy">
                 <Tag icon={<LockOutlined />} color="orange">
                   Đã dùng tính tiền
                   {detail.billedThrough ? ` đến ${formatDate(detail.billedThrough)}` : ""}
@@ -477,12 +483,12 @@ export function PriceListDetailPage() {
           onClose={() => navigate(location.pathname, { replace: true, state: null })}
         />
       )}
-      {detail.status === "DRAFT" && detail.revisionNumber > 0 && (
+      {returned && (
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          title={`Bảng giá được trả về để sửa (lần ${detail.revisionNumber})`}
+          title="Bảng giá được trả về để sửa"
           description={
             lastRejection
               ? `“${lastRejection.comment ?? ""}” – ${lastRejection.user.fullName ?? ""}, ${formatDate(lastRejection.at)}`
@@ -547,7 +553,7 @@ export function PriceListDetailPage() {
                 {
                   key: "lines",
                   label: "Dòng giá",
-                  children: editingLines ? (
+                  children: linesOpen ? (
                     <LinesEditPanel
                       detail={detail}
                       onDone={() => {

@@ -3,7 +3,7 @@ import { Alert, App, Checkbox, DatePicker, Form, Modal, Typography } from "antd"
 import dayjs, { type Dayjs } from "dayjs";
 import { Link, useNavigate } from "react-router-dom";
 
-import { formatDate } from "@/shared/lib/format";
+import { formatDate, todayIso } from "@/shared/lib/format";
 import { errorCodeOf, errorMessage } from "@/shared/lib/problem";
 
 import type { PriceListDetail } from "../api/priceLists";
@@ -23,6 +23,10 @@ export function NewVersionModal({ base, onClose }: Props) {
   const versions = usePriceListVersions(base.id);
   const [pendingConflict, setPendingConflict] = useState(false);
   const min = minNewVersionDate(base);
+  const today = dayjs(todayIso());
+  const todayAllowed =
+    today.isAfter(min, "day") && !(base.validTo && today.isAfter(dayjs(base.validTo), "day"));
+  const initialFrom = todayAllowed ? today : min;
   const validFrom = Form.useWatch("validFrom", form);
   const pending = (versions.data ?? []).find(
     (version) =>
@@ -60,7 +64,7 @@ export function NewVersionModal({ base, onClose }: Props) {
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ copyLines: true, validFrom: min }}
+        initialValues={{ copyLines: true, validFrom: initialFrom }}
         onFinish={(values) =>
           mutation.mutate(
             { validFrom: values.validFrom.format("YYYY-MM-DD"), copyLines: values.copyLines },

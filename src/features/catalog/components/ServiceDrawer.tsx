@@ -141,7 +141,7 @@ export function ServiceDrawer({ service, defaultGroupCode, onClose }: Props) {
           <InputNumber min={0} max={99.99} precision={2} suffix="%" style={{ width: 160 }} />
         </Form.Item>
         <Form.Item name="mandatoryDefault" valuePropName="checked">
-          <Checkbox>Bắt buộc mặc định (bảng thanh toán phải có dòng này – PAY-04)</Checkbox>
+          <Checkbox>Bắt buộc mặc định (bảng thanh toán phải có dòng này)</Checkbox>
         </Form.Item>
       </Form>
     </Drawer>

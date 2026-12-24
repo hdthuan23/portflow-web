@@ -40,7 +40,9 @@ export function CustomerSelect({ value, onChange, disabled }: CustomerProps) {
       placeholder="Tìm tên, mã, MST khách hàng…"
       allowClear
       aria-label="Khách hàng"
-      notFoundContent={search.isFetching ? "Searching…" : "No matching active customers"}
+      notFoundContent={
+        search.isFetching ? "Đang tìm…" : "Không có khách hàng đang hoạt động phù hợp"
+      }
     />
   );
 }
@@ -95,7 +97,7 @@ export function ContractSelect({ value, onChange, disabled, onlyOpen }: Contract
       placeholder="Tìm số hợp đồng, tiêu đề…"
       allowClear
       aria-label="Hợp đồng"
-      notFoundContent={search.isFetching ? "Searching…" : "No matching contracts"}
+      notFoundContent={search.isFetching ? "Đang tìm…" : "Không có hợp đồng phù hợp"}
     />
   );
 }

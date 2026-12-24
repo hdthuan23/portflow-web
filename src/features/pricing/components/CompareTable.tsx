@@ -9,6 +9,19 @@ import { useComparison } from "../hooks/usePricing";
 
 type Line = Comparison["lines"][number];
 
+const HEADER_LABEL: Record<string, string> = {
+  name: "Tên",
+  validFrom: "Hiệu lực từ",
+  validTo: "Hiệu lực đến",
+  note: "Ghi chú",
+};
+
+function headerValue(field: string, value: string | null | undefined): string {
+  if (field === "validTo") return value ? formatDate(value) : "không thời hạn";
+  if (field === "validFrom") return formatDate(value);
+  return value || "(trống)";
+}
+
 interface Props {
   versions: VersionItem[];
   left?: string;
@@ -58,8 +71,7 @@ export function CompareTable({ versions, left, right, onChange, currency }: Prop
         <>
           {Object.entries(header).map(([field, [a, b]]) => (
             <Typography.Paragraph key={field} type="secondary" style={{ margin: "0 0 8px" }}>
-              {field === "validFrom" ? "Hiệu lực từ" : field === "validTo" ? "Hiệu lực đến" : field}
-              : {formatDate(a)} → {b ? formatDate(b) : "không thời hạn"}
+              {HEADER_LABEL[field] ?? field}: {headerValue(field, a)} → {headerValue(field, b)}
             </Typography.Paragraph>
           ))}
           <Table<Line>
@@ -103,6 +115,8 @@ export function CompareTable({ versions, left, right, onChange, currency }: Prop
                   if (line.change === "UNCHANGED")
                     return <Typography.Text type="secondary">Không đổi</Typography.Text>;
                   const pct = Number(line.deltaPct ?? 0);
+                  if (pct === 0)
+                    return <Typography.Text type="secondary">Đổi điều kiện</Typography.Text>;
                   return (
                     <Typography.Text type={pct < 0 ? "success" : "danger"} strong>
                       {pct < 0 ? "▼" : "▲"} {Math.abs(pct)}%

@@ -10,8 +10,8 @@ import { SCOPE_META, SCOPE_PRIORITY } from "../domain";
 const SCOPE_BAR: Record<PriceScope, string> = {
   CONTRACT: "#2f54eb",
   CUSTOMER: "#722ed1",
-  SERVICE_GROUP: "#d48806",
-  GLOBAL: "#8c8c8c",
+  SERVICE_GROUP: "#874d00",
+  GLOBAL: "#595959",
 };
 
 const GAP_BACKGROUND = "repeating-linear-gradient(135deg, #ff4d4f 0 6px, #fff1f0 6px 12px)";
@@ -27,7 +27,12 @@ export function ResolveTimeline({ result, from, to, serviceCodes }: Props) {
   const navigate = useNavigate();
   const totalDays = dayjs(to).diff(dayjs(from), "day") + 1;
   if (serviceCodes.length === 0)
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Select a service." />;
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="Chọn ít nhất một dịch vụ để xem giá."
+      />
+    );
   const offset = (date: string) => (dayjs(date).diff(dayjs(from), "day") / totalDays) * 100;
   const width = (start: string, end: string) =>
     ((dayjs(end).diff(dayjs(start), "day") + 1) / totalDays) * 100;
@@ -89,7 +94,7 @@ export function ResolveTimeline({ result, from, to, serviceCodes }: Props) {
                   >
                     {formatMoney(segment.unitPrice, segment.currency)} ·{" "}
                     {SCOPE_META[segment.scope].label} v{segment.priceListVersion}
-                    {segment.sourceAddendumId ? " 📎" : ""}
+                    {segment.sourceAddendumId ? " (phụ lục)" : ""}
                   </button>
                 </Tooltip>
               ))}
@@ -117,7 +122,9 @@ export function ResolveTimeline({ result, from, to, serviceCodes }: Props) {
                       justifyContent: "center",
                     }}
                   >
-                    THIẾU GIÁ
+                    <span style={{ background: "#fff", borderRadius: 3, padding: "1px 6px" }}>
+                      THIẾU GIÁ
+                    </span>
                   </div>
                 </Tooltip>
               ))}

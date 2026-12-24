@@ -76,7 +76,7 @@ export function CatalogPage() {
   const confirmDeactivate = (item: ServiceItem) => {
     deactivate.resetKey();
     modal.confirm({
-      title: `Suspend ${item.code}?`,
+      title: `Ngưng dịch vụ ${item.code}?`,
       content:
         "Không thêm được vào bảng giá / hợp đồng mới. Bảng giá và hợp đồng đang có vẫn giữ nguyên. Hiện chưa kích hoạt lại được.",
       okText: "Ngưng dịch vụ",
@@ -85,7 +85,7 @@ export function CatalogPage() {
       onOk: () =>
         deactivate
           .mutateAsync(item.id)
-          .then(() => message.success(`Suspended ${item.code}`))
+          .then(() => message.success(`Đã ngưng dịch vụ ${item.code}`))
           .catch((error: unknown) => message.error(errorMessage(error))),
     });
   };
@@ -216,7 +216,7 @@ export function CatalogPage() {
                     value ? <CheckOutlined aria-label="Bắt buộc" /> : null,
                 },
                 {
-                  title: "Status",
+                  title: "Trạng thái",
                   dataIndex: "active",
                   render: (active: boolean) =>
                     active ? <Tag color="success">Hoạt động</Tag> : <Tag>Đã ngưng</Tag>,

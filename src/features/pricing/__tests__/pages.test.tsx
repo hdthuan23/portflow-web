@@ -171,7 +171,7 @@ describe("CreatePriceListPage", () => {
       "BG-2026-900001",
     );
     expect(
-      screen.getByRole("button", { name: /Tạo version mới từ BG-2026-900001/ }),
+      screen.getByRole("button", { name: /Tạo phiên bản mới từ BG-2026-900001/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Lưu & gửi duyệt/ })).toBeDisabled();
     expect(mocks.checkOverlap).toHaveBeenCalledWith(
@@ -212,7 +212,7 @@ describe("PriceListDetailPage", () => {
         allowedActions: ["NEW_VERSION"],
       }),
     );
-    expect(await screen.findByRole("button", { name: "Tạo version mới" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tạo phiên bản mới" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Gửi duyệt/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Sửa dòng giá/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Đã dùng tính tiền đến 31\/10\/2026/)).toBeInTheDocument();
@@ -271,7 +271,7 @@ describe("PriceListPage", () => {
     expect(mocks.fetchPriceLists).toHaveBeenCalledWith(
       expect.objectContaining({ latestOnly: true, page: 0, size: 20 }),
     );
-    await user.click(screen.getByText("Tất cả version"));
+    await user.click(screen.getByText("Tất cả phiên bản"));
     expect(mocks.fetchPriceLists).toHaveBeenCalledWith(
       expect.objectContaining({ latestOnly: false, page: 0, size: 20 }),
     );

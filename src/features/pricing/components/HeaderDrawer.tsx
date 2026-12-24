@@ -53,7 +53,7 @@ export function HeaderDrawer({
       },
       {
         onSuccess: () => {
-          message.success("Price list details saved");
+          message.success("Đã lưu thông tin bảng giá");
           onClose();
         },
         onError: (error) => {
@@ -105,7 +105,7 @@ export function HeaderDrawer({
         <Form.Item
           name="name"
           label="Tên"
-          rules={[{ required: true, whitespace: true, message: "Enter a price list name" }]}
+          rules={[{ required: true, whitespace: true, message: "Vui lòng nhập tên bảng giá" }]}
         >
           <Input maxLength={255} />
         </Form.Item>
@@ -127,7 +127,7 @@ export function HeaderDrawer({
           <Form.Item
             name="validFrom"
             label="Hiệu lực từ"
-            rules={[{ required: true, message: "Select a date" }]}
+            rules={[{ required: true, message: "Vui lòng chọn ngày" }]}
             extra={
               contract.data
                 ? `Hiệu lực HĐ: ${formatDate(contract.data.effectiveFrom)} – ${formatDate(contract.data.effectiveTo)}`
@@ -147,7 +147,7 @@ export function HeaderDrawer({
                   !getFieldValue("validFrom") ||
                   !value.isBefore(getFieldValue("validFrom"), "day")
                     ? Promise.resolve()
-                    : Promise.reject(new Error("End date must be after start date")),
+                    : Promise.reject(new Error("Ngày kết thúc không được trước ngày bắt đầu")),
               }),
             ]}
           >
