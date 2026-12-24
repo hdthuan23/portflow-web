@@ -183,11 +183,6 @@ export function InlinePdfReviewPanel({
             </Space>
           }
         >
-          {pdfMeta?.sha256 && (
-            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
-              Mã kiểm tra toàn vẹn (SHA-256): <code>{pdfMeta.sha256}</code>
-            </Typography.Paragraph>
-          )}
           {pdfLoading ? (
             <div style={{ textAlign: "center", padding: "80px 0" }}>
               <Spin tip="Đang tải tài liệu PDF..." />

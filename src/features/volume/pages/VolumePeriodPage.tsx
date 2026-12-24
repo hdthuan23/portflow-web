@@ -21,6 +21,7 @@ import {
   Switch,
   Table,
   Tag,
+  Tooltip,
   Typography,
   Upload,
 } from "antd";
@@ -934,16 +935,29 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 Xác nhận đối soát ({pendingRecords.length})
               </Button>
             )}
-            {editable && canLock && (
-              <Button
-                type="primary"
-                icon={<SafetyCertificateOutlined />}
-                onClick={doLock}
-                loading={lock.isPending}
-              >
-                Khóa &amp; Ký xác nhận
-              </Button>
-            )}
+            {editable && canLock && (() => {
+              const actualCount = records.filter((r) => r.recordKind !== "REQUEST").length;
+              const pendingTotal = data.pendingCount ?? pendingRecords.length;
+              const lockDisabledReason =
+                actualCount === 0
+                  ? "Cần có ít nhất 1 bản ghi sản lượng thực tế trước khi khóa & ký xác nhận kỳ"
+                  : pendingTotal > 0
+                    ? `Còn ${pendingTotal} bản ghi chờ đối soát — vui lòng bấm Xác nhận đối soát trước khi khóa & ký kỳ`
+                    : undefined;
+              return (
+                <Tooltip title={lockDisabledReason}>
+                  <Button
+                    type="primary"
+                    icon={<SafetyCertificateOutlined />}
+                    onClick={doLock}
+                    loading={lock.isPending}
+                    disabled={Boolean(lockDisabledReason)}
+                  >
+                    Khóa &amp; Ký xác nhận
+                  </Button>
+                </Tooltip>
+              );
+            })()}
           </Space>
         }
       />
@@ -975,7 +989,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           </Descriptions.Item>
           <Descriptions.Item label="Dòng chênh lệch">
             {mismatchedPairs.length > 0 ? (
-              <Tag color="error" icon={<WarningOutlined />}>
+              <Tag color="orange" icon={<WarningOutlined />}>
                 {mismatchedPairs.length} cặp bị lệch
               </Tag>
             ) : (
@@ -1098,7 +1112,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           <Space wrap>
             <span>Đối chiếu & Nhật ký sản lượng 2 bên (Yêu cầu KH ↔ Thực tế)</span>
             {mismatchedPairs.length > 0 && (
-              <Tag color="error" icon={<WarningOutlined />}>
+              <Tag color="orange" icon={<WarningOutlined />}>
                 {mismatchedPairs.length} cặp chênh lệch
               </Tag>
             )}
@@ -1126,16 +1140,16 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
         style={{ marginTop: 16 }}
       >
         <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          Theo dõi liên kết giữa bản ghi Yêu cầu của khách hàng (Lần ghi 1) và Sản lượng thực tế cảng thực hiện (Lần ghi 2). Các cặp bị lệch số lượng sẽ tự động tô đỏ cảnh báo để xử lý trước khi ký khóa kỳ.
+          Theo dõi liên kết giữa bản ghi Yêu cầu của khách hàng (Lần ghi 1) và Sản lượng thực tế cảng thực hiện (Lần ghi 2). Các cặp bị lệch số lượng sẽ tự động đánh dấu cảnh báo để xử lý trước khi ký khóa kỳ.
         </Typography.Paragraph>
         {mismatchedPairs.length > 0 && (
           <Alert
-            type="error"
+            type="warning"
             showIcon
             icon={<WarningOutlined />}
             style={{ marginBottom: 12 }}
             title={`Phát hiện ${mismatchedPairs.length} cặp sản lượng chênh lệch giữa Khách hàng yêu cầu và Thực tế cảng ghi nhận!`}
-            description="Vui lòng rà soát các dòng tô đỏ bên dưới, kiểm tra phiếu giao nhận và xác nhận đối soát trước khi khóa kỳ tính tiền."
+            description="Vui lòng rà soát các dòng đánh dấu cảnh báo bên dưới, kiểm tra phiếu giao nhận và xác nhận đối soát trước khi khóa kỳ tính tiền."
           />
         )}
         {displayedReconciliationRows.length === 0 ? (
@@ -1150,7 +1164,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
             onRow={(pair) => {
               const d = pairDiff(pair);
               return {
-                style: d !== null && d !== 0 ? { backgroundColor: "#fff2f0", fontWeight: 500 } : undefined,
+                style: d !== null && d !== 0 ? { backgroundColor: "#fffbe6", fontWeight: 500 } : undefined,
               };
             }}
             columns={[
@@ -1238,7 +1252,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                   }
                   const uom = pair.actual?.uom ?? pair.request?.uom ?? "";
                   return (
-                    <Tag color="error" icon={<WarningOutlined />} style={{ fontWeight: 600 }}>
+                    <Tag color="orange" icon={<WarningOutlined />} style={{ fontWeight: 600 }}>
                       Lệch {diff > 0 ? `+${Number(diff.toFixed(3))}` : Number(diff.toFixed(3))} {uom}
                     </Tag>
                   );
