@@ -99,6 +99,9 @@ interface RecordForm {
 
 const statusLabels = { OPEN: "Đang mở", LOCKED: "Đã khóa", REOPENED: "Đã mở lại" };
 
+const INTEGER_UOMS = new Set(["CONT20", "CONT40", "CONT45", "TEU", "TRIP", "SET"]);
+const isIntegerUom = (uom?: string | null) => Boolean(uom && INTEGER_UOMS.has(uom.trim().toUpperCase()));
+
 const recordStatusConfig: Record<string, { label: string; color: string }> = {
   PENDING_RECONCILE: { label: "Chờ đối soát", color: "gold" },
   CONFIRMED: { label: "Đã xác nhận", color: "green" },
@@ -585,6 +588,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   const selectedRecordKind = Form.useWatch("recordKind", recordForm) ?? "REQUEST";
   const selectedServiceCode = Form.useWatch("serviceCode", recordForm);
   const currentService = contractServices.find((item) => item.value === selectedServiceCode);
+  const requireInteger = isIntegerUom(currentService?.uom);
   const [holdForm] = Form.useForm<{ sheetId: string }>();
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
@@ -602,6 +606,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   }>();
   const editServiceCode = Form.useWatch("serviceCode", editForm);
   const editService = contractServices.find((item) => item.value === editServiceCode);
+  const editRequireInteger = isIntegerUom(editService?.uom ?? editingRecord?.uom);
 
   const openEditRecord = (record: VolumeRecord) => {
     setEditingRecord(record);
@@ -786,6 +791,11 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
   };
 
   const submitRecord = async (values: RecordForm) => {
+    const qty = Number(values.quantity);
+    if (isIntegerUom(values.uom) && !Number.isInteger(qty)) {
+      message.error(`Đơn vị tính ${values.uom} chỉ cho phép nhập số nguyên dương, không chấp nhận số thập phân.`);
+      return;
+    }
     const kind = values.recordKind ?? "ACTUAL";
     const input: RecordRequest = {
       recordKind: kind,
@@ -1158,7 +1168,7 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           <Table
             rowKey="key"
             size="small"
-            scroll={{ x: "max-content" }}
+            tableLayout="fixed"
             pagination={{ pageSize: 10 }}
             dataSource={displayedReconciliationRows}
             onRow={(pair) => {
@@ -1170,15 +1180,16 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
             columns={[
               {
                 title: "Dịch vụ & Ngày",
+                width: editable && canRecord ? "19%" : "22%",
                 render: (_, pair) => {
                   const ref = pair.actual ?? pair.request!;
                   const code = pair.request ? pairCodeByRecordId.get(pair.request.id) : undefined;
                   return (
-                    <div>
-                      <Space size={6}>
-                        {code && <Tag color="purple">{code}</Tag>}
-                        <Typography.Text strong>{ref.serviceCode}</Typography.Text>
-                      </Space>
+                    <div style={{ wordBreak: "break-word" }}>
+                      <div>
+                        {code && <Tag color="purple" style={{ marginBottom: 2 }}>{code}</Tag>}
+                      </div>
+                      <Typography.Text strong style={{ fontSize: 13 }}>{ref.serviceCode}</Typography.Text>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                           {formatDate(ref.occurredOn)} · {ref.uom}
@@ -1189,16 +1200,17 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 },
               },
               {
-                title: "Lần ghi 1 · Khách hàng yêu cầu",
+                title: "1. Khách hàng yêu cầu",
+                width: "21%",
                 render: (_, pair) =>
                   pair.request ? (
-                    <div>
+                    <div style={{ wordBreak: "break-word" }}>
                       <Typography.Text strong style={{ color: "#722ed1" }}>
                         {Number(pair.request.quantity)} {pair.request.uom}
                       </Typography.Text>
                       <div style={{ fontSize: 12 }}>
                         <Typography.Text type="secondary">
-                          Người nhận: {pair.request.createdByName || "Hệ thống"}
+                          {pair.request.createdByName || "Hệ thống"}
                         </Typography.Text>
                       </div>
                       {pair.request.createdAt && (
@@ -1214,16 +1226,17 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                   ),
               },
               {
-                title: "Lần ghi 2 · Thực tế cảng thực hiện",
+                title: "2. Thực tế cảng thực hiện",
+                width: "21%",
                 render: (_, pair) =>
                   pair.actual ? (
-                    <div>
+                    <div style={{ wordBreak: "break-word" }}>
                       <Typography.Text strong style={{ color: "#0958d9" }}>
                         {Number(pair.actual.quantity)} {pair.actual.uom}
                       </Typography.Text>
                       <div style={{ fontSize: 12 }}>
                         <Typography.Text type="secondary">
-                          Thực hiện: {pair.actual.createdByName || "Hệ thống"}
+                          {pair.actual.createdByName || "Hệ thống"}
                         </Typography.Text>
                       </div>
                       {pair.actual.createdAt && (
@@ -1239,43 +1252,38 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                   ),
               },
               {
-                title: "Chênh lệch",
+                title: "Chênh lệch & Đối soát",
+                width: editable && canRecord ? "25%" : "36%",
                 render: (_, pair) => {
                   const diff = pairDiff(pair);
-                  if (diff === null) return <Typography.Text type="secondary">—</Typography.Text>;
-                  if (diff === 0) {
-                    return (
-                      <Tag color="green" icon={<CheckCircleOutlined />}>
-                        Khớp 100%
-                      </Tag>
-                    );
-                  }
                   const uom = pair.actual?.uom ?? pair.request?.uom ?? "";
-                  return (
-                    <Tag color="orange" icon={<WarningOutlined />} style={{ fontWeight: 600 }}>
-                      Lệch {diff > 0 ? `+${Number(diff.toFixed(3))}` : Number(diff.toFixed(3))} {uom}
-                    </Tag>
-                  );
-                },
-              },
-              {
-                title: "Người ký xác nhận đối soát",
-                render: (_, pair) => {
                   const target = pair.actual ?? pair.request!;
-                  if (target.status !== "CONFIRMED") {
-                    return <Tag color="gold">Chờ đối soát</Tag>;
-                  }
                   const signer = target.reconciledByName ?? target.confirmedByName;
                   const at = target.reconciledAt ?? target.confirmedAt;
                   return (
-                    <div>
-                      <Tag color="green">Đã đối soát</Tag>
-                      {signer && (
+                    <div style={{ wordBreak: "break-word" }}>
+                      <Space size={4} wrap style={{ marginBottom: 4 }}>
+                        {diff !== null && (
+                          diff === 0 ? (
+                            <Tag color="green" icon={<CheckCircleOutlined />}>Khớp 100%</Tag>
+                          ) : (
+                            <Tag color="orange" icon={<WarningOutlined />} style={{ fontWeight: 600 }}>
+                              Lệch {diff > 0 ? `+${Number(diff.toFixed(3))}` : Number(diff.toFixed(3))} {uom}
+                            </Tag>
+                          )
+                        )}
+                        {target.status === "CONFIRMED" ? (
+                          <Tag color="green">Đã đối soát</Tag>
+                        ) : (
+                          <Tag color="gold">Chờ đối soát</Tag>
+                        )}
+                      </Space>
+                      {target.status === "CONFIRMED" && signer && (
                         <div style={{ fontSize: 12 }}>
-                          <Typography.Text type="secondary">Xác nhận: {signer}</Typography.Text>
+                          <Typography.Text type="secondary">Duyệt: {signer}</Typography.Text>
                         </div>
                       )}
-                      {at && (
+                      {target.status === "CONFIRMED" && at && (
                         <div style={{ fontSize: 12 }}>
                           <Typography.Text type="secondary">
                             <DateTimeText value={at} />
@@ -1295,12 +1303,12 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 ? [
                     {
                       title: "Thao tác",
-                      width: 150,
+                      width: "14%",
                       render: (_: unknown, pair: { request?: VolumeRecord; actual?: VolumeRecord }) => {
                         const target = pair.actual ?? pair.request;
                         if (!target) return null;
                         return (
-                          <Space size={6}>
+                          <Space size={4} wrap>
                             <Button
                               size="small"
                               icon={<EditOutlined />}
@@ -1555,13 +1563,34 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
                 <Form.Item
                   name="quantity"
                   label="Số lượng"
-                  tooltip={currentService?.hint}
-                  rules={[{ required: true, type: "number", min: 0.001, message: "Nhập số lượng > 0" }]}
+                  tooltip={
+                    requireInteger
+                      ? `${currentService?.hint ? `${currentService.hint} · ` : ""}Bắt buộc số nguyên dương (1, 2, 3...)`
+                      : currentService?.hint
+                  }
+                  rules={[
+                    {
+                      required: true,
+                      type: "number",
+                      min: requireInteger ? 1 : 0.001,
+                      message: requireInteger ? "Nhập số nguyên >= 1" : "Nhập số lượng > 0",
+                    },
+                    {
+                      validator: (_, value) => {
+                        if (requireInteger && value !== undefined && value !== null && !Number.isInteger(Number(value))) {
+                          return Promise.reject(new Error(`Đơn vị ${currentService?.uom} chỉ cho phép nhập số nguyên dương`));
+                        }
+                        return Promise.resolve();
+                      },
+                    },
+                  ]}
                 >
                   <InputNumber
                     style={{ width: "100%" }}
-                    min={0.001}
-                    placeholder="Nhập số lượng thực tế tại cảng"
+                    min={requireInteger ? 1 : 0.001}
+                    step={requireInteger ? 1 : 0.5}
+                    precision={requireInteger ? undefined : 3}
+                    placeholder={requireInteger ? "Nhập số nguyên (1, 2, 3...)" : "Nhập số lượng thực tế tại cảng"}
                     addonAfter={currentService?.uom}
                   />
                 </Form.Item>
@@ -1694,12 +1723,27 @@ function VolumePeriodDetail({ periodId }: { periodId: string }) {
           <Form.Item
             name="quantity"
             label={`Số lượng (${editService?.uom ?? editingRecord?.uom ?? ""})`}
-            rules={[{ required: true, message: "Vui lòng nhập số lượng > 0" }]}
+            rules={[
+              {
+                required: true,
+                type: "number",
+                min: editRequireInteger ? 1 : 0.001,
+                message: editRequireInteger ? "Vui lòng nhập số nguyên >= 1" : "Vui lòng nhập số lượng > 0",
+              },
+              {
+                validator: (_, value) => {
+                  if (editRequireInteger && value !== undefined && value !== null && !Number.isInteger(Number(value))) {
+                    return Promise.reject(new Error("Đơn vị tính này chỉ cho phép nhập số nguyên dương"));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
           >
             <InputNumber
-              min={0.001}
-              step={1}
-              precision={3}
+              min={editRequireInteger ? 1 : 0.001}
+              step={editRequireInteger ? 1 : 0.5}
+              precision={editRequireInteger ? undefined : 3}
               style={{ width: "100%" }}
             />
           </Form.Item>
