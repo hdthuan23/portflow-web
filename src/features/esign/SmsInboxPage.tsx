@@ -6,8 +6,10 @@ import { useSearchParams } from "react-router-dom";
 import { fetchSimulatorSmsInbox } from "./otp";
 
 function extractOtp(body: string): string | null {
-  const m = body.match(/\b(\d{6})\b/);
-  return m ? m[1] : null;
+  const labeled = body.match(/(?:la|là|OTP)\s*:\s*(\d{6})\b/i);
+  if (labeled) return labeled[1];
+  const matches = body.match(/\b\d{6}\b/g);
+  return matches && matches.length > 0 ? matches[matches.length - 1] : null;
 }
 
 function formatTime(iso: string): string {
